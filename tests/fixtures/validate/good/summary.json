@@ -1,0 +1,18 @@
+{
+  "headline": "Add a stop command",
+  "tldr": [
+    {
+      "text": "Adds stop to the app.",
+      "refs": [
+        "p:1"
+      ]
+    }
+  ],
+  "outcome": {
+    "status": "done",
+    "text": "Shipped.",
+    "refs": [
+      "run:r1"
+    ]
+  }
+}

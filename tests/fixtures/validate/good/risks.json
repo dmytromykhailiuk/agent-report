@@ -1,0 +1,10 @@
+[
+  {
+    "text": "Signal races.",
+    "severity": "medium",
+    "check": "run twice",
+    "refs": [
+      "hunk:demo/src/app.py#H2"
+    ]
+  }
+]

@@ -1,0 +1,45 @@
+{
+  "files": [
+    {
+      "ref": "file:demo/tests/test_app.py",
+      "why": {
+        "text": "Covers stop.",
+        "refs": [
+          "p:1"
+        ]
+      },
+      "role": "test",
+      "comments": [
+        {
+          "anchor": "hunk:demo/tests/test_app.py#H1",
+          "kind": "what",
+          "text": "Tests stop.",
+          "refs": []
+        }
+      ],
+      "trivial_hunks": []
+    },
+    {
+      "ref": "file:demo/README.md",
+      "why": null,
+      "role": "docs",
+      "comments": [],
+      "trivial_hunks": [
+        {
+          "ref": "hunk:demo/README.md#H1",
+          "reason": "formatting"
+        }
+      ]
+    }
+  ],
+  "groups": [
+    {
+      "title": "Lockfile",
+      "class": "lock",
+      "files": [
+        "file:demo/package-lock.json"
+      ],
+      "note": "regenerated"
+    }
+  ]
+}

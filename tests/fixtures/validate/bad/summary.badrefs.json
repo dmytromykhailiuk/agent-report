@@ -1,0 +1,22 @@
+{
+  "headline": "h",
+  "tldr": [
+    {
+      "text": "t",
+      "refs": [
+        "p:99"
+      ]
+    },
+    {
+      "text": "u",
+      "refs": []
+    }
+  ],
+  "outcome": {
+    "status": "done",
+    "text": "x",
+    "refs": [
+      "run:r1"
+    ]
+  }
+}

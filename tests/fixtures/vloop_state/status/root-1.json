@@ -1,0 +1,1 @@
+{"schema": 1, "session_id": "root-1", "depth": 0, "repos": {"k1": {"root": "/work/boom", "slug": "boom", "touched": ["a"], "loop": {"run_id": "RUN1", "status": "idle", "attempt": 1, "failed_attempts": 0, "last_result": "pass"}}}, "pending": []}

@@ -1,0 +1,19 @@
+{
+  "name": "agent-report",
+  "owner": {
+    "name": "dmytromykhailiuk"
+  },
+  "metadata": {
+    "description": "Implementation reports for Claude Code sessions."
+  },
+  "plugins": [
+    {
+      "name": "agent-report",
+      "source": "./",
+      "description": "Implementation report: a self-contained HTML page that explains a finished session to an engineer who does not know the project, as a PR review with per-hunk comments.",
+      "version": "0.1.0",
+      "category": "productivity",
+      "keywords": ["report", "review", "diff", "decisions", "documentation"]
+    }
+  ]
+}

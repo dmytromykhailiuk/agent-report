@@ -1,0 +1,36 @@
+{
+  "requirements": [
+    {
+      "text": "Support stop.",
+      "refs": [
+        "p:1"
+      ]
+    }
+  ],
+  "criteria": [
+    {
+      "ref": "ac:1",
+      "text": "stop works",
+      "status": "met",
+      "refs": [
+        "qa:r1/a1/q1"
+      ],
+      "note": null
+    },
+    {
+      "ref": "ac:2",
+      "text": "docs updated",
+      "status": "manual",
+      "refs": [],
+      "note": "check README"
+    }
+  ],
+  "out_of_scope": [
+    {
+      "text": "Restart.",
+      "refs": [
+        "p:2"
+      ]
+    }
+  ]
+}

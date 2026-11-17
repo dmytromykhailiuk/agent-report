@@ -1,0 +1,37 @@
+{
+  "reading_order": [
+    "file:demo/src/app.py",
+    "file:demo/tests/test_app.py",
+    "file:demo/README.md"
+  ],
+  "files": [
+    {
+      "ref": "file:demo/src/app.py",
+      "why": {
+        "text": "Needs a stop path.",
+        "refs": [
+          "p:1"
+        ]
+      },
+      "role": "entrypoint",
+      "comments": [
+        {
+          "anchor": "hunk:demo/src/app.py#H1",
+          "kind": "what",
+          "text": "Registers handler.",
+          "refs": [
+            "d:1"
+          ]
+        },
+        {
+          "anchor": "line:demo/src/app.py#R42-44",
+          "kind": "why",
+          "text": "Flushes before exit.",
+          "refs": []
+        }
+      ],
+      "trivial_hunks": []
+    }
+  ],
+  "groups": []
+}

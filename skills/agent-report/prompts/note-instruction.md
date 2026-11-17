@@ -1,0 +1,1 @@
+agent-report: when you make a non-obvious choice (design, scope, trade-off, assumption, risk, deviation from the plan), record it: `{cli} note decision|assumption|risk|followup|deviation "<what>" --why "<why>" [--alt "<rejected option>"] [--files a,b]`. Use `user-decision` only for choices the user made. Keep notes short; skip trivial choices.

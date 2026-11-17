@@ -1,0 +1,16 @@
+{
+ "ok": true,
+ "rounds": 2,
+ "errors": [],
+ "soft": [
+  {
+   "section": "risks",
+   "path": "risks[2]",
+   "code": "bad_ref",
+   "message": "ref f:x/a1/zz is not an evidence id"
+  }
+ ],
+ "incomplete": false,
+ "refs_checked": 82,
+ "refs_dropped": 1
+}

@@ -1,0 +1,90 @@
+{
+  "p:1": {
+    "kind": "prompt",
+    "label": "prompt 1"
+  },
+  "p:2": {
+    "kind": "prompt",
+    "label": "prompt 2"
+  },
+  "q:toolu1": {
+    "kind": "question",
+    "label": "question"
+  },
+  "plan:1": {
+    "kind": "plan",
+    "label": "plan"
+  },
+  "d:1": {
+    "kind": "note",
+    "label": "note"
+  },
+  "ag:a1": {
+    "kind": "agent",
+    "label": "agent"
+  },
+  "run:r1": {
+    "kind": "run",
+    "label": "run"
+  },
+  "run:r1/a1": {
+    "kind": "attempt",
+    "label": "attempt"
+  },
+  "f:r1/a1/x1": {
+    "kind": "finding",
+    "label": "finding"
+  },
+  "qa:r1/a1/q1": {
+    "kind": "qa",
+    "label": "qa check"
+  },
+  "ac:1": {
+    "kind": "criterion",
+    "label": "criterion 1"
+  },
+  "ac:2": {
+    "kind": "criterion",
+    "label": "criterion 2"
+  },
+  "cost:total": {
+    "kind": "cost",
+    "label": "cost"
+  },
+  "file:demo/src/app.py": {
+    "kind": "file",
+    "label": "src/app.py"
+  },
+  "hunk:demo/src/app.py#H1": {
+    "kind": "hunk",
+    "label": "hunk:demo/src/app.py#H1"
+  },
+  "hunk:demo/src/app.py#H2": {
+    "kind": "hunk",
+    "label": "hunk:demo/src/app.py#H2"
+  },
+  "file:demo/tests/test_app.py": {
+    "kind": "file",
+    "label": "tests/test_app.py"
+  },
+  "hunk:demo/tests/test_app.py#H1": {
+    "kind": "hunk",
+    "label": "hunk:demo/tests/test_app.py#H1"
+  },
+  "file:demo/README.md": {
+    "kind": "file",
+    "label": "README.md"
+  },
+  "hunk:demo/README.md#H1": {
+    "kind": "hunk",
+    "label": "hunk:demo/README.md#H1"
+  },
+  "file:demo/package-lock.json": {
+    "kind": "file",
+    "label": "package-lock.json"
+  },
+  "hunk:demo/package-lock.json#H1": {
+    "kind": "hunk",
+    "label": "hunk:demo/package-lock.json#H1"
+  }
+}

@@ -1,0 +1,720 @@
+{
+ "schema": 1,
+ "language": "uk",
+ "summary": {
+  "headline": "HTTP-клієнт fetchkit тепер повторює ідемпотентні запити з експоненційним backoff",
+  "tldr": [
+   {
+    "text": "Новий модуль `src/retry.ts` повторює запит при мережевій помилці або 5xx: до 3 разів, затримка 200 мс · 2ⁿ з jitter, максимум 5 с.",
+    "refs": [
+     "file:fetchkit/src/retry.ts"
+    ]
+   },
+   {
+    "text": "`Client.request` вмикає ретраї лише для ідемпотентних методів — так вирішив користувач, щоб POST ніколи не дублювався.",
+    "refs": [
+     "q:toolu_01RetryAsk.1",
+     "hunk:fetchkit/src/client.ts#H3"
+    ]
+   },
+   {
+    "text": "dashboard: основний клієнт `api` повторює запити до 2 разів, `uploads` — ніколи.",
+    "refs": [
+     "file:dashboard/src/api.ts",
+     "p:1"
+    ]
+   },
+   {
+    "text": "Перша спроба verify-loop впала: ревʼюер знайшов, що остання мережева помилка губилась. Виправлено, друга спроба пройшла.",
+    "refs": [
+     "f:20261117-101245-ab12/a1/f1",
+     "run:20261117-101245-ab12/a2"
+    ]
+   },
+   {
+    "text": "Загальний дедлайн запиту не обмежено — це відкритий ризик.",
+    "refs": [
+     "f:20261117-101245-ab12/a1/f2",
+     "d:7"
+    ]
+   }
+  ],
+  "outcome": {
+   "status": "done",
+   "text": "Зроблено. fetchkit перевірено verify-loop; dashboard — ні, користувач пропустив перевірку.",
+   "refs": [
+    "run:20261117-101245-ab12",
+    "file:dashboard/src/api.ts"
+   ]
+  }
+ },
+ "context": {
+  "project": {
+   "text": "fetchkit — маленька TypeScript-бібліотека-обгортка над `fetch` з типізованими помилками. dashboard — внутрішній веб-застосунок, який її використовує.",
+   "refs": [
+    "file:fetchkit/src/client.ts",
+    "file:dashboard/src/api.ts"
+   ]
+  },
+  "where": {
+   "text": "Зміна в єдиній точці, через яку проходять усі запити: `Client.request`.",
+   "refs": [
+    "hunk:fetchkit/src/client.ts#H3"
+   ],
+   "breadcrumb": [
+    "fetchkit",
+    "src",
+    "client.ts",
+    "Client.request"
+   ]
+  },
+  "glossary": [
+   {
+    "term": "backoff",
+    "definition": "Пауза між повторами, що зростає з кожною спробою."
+   },
+   {
+    "term": "jitter",
+    "definition": "Випадкова частина затримки, щоб клієнти не повторювали запити синхронно."
+   },
+   {
+    "term": "ідемпотентний метод",
+    "definition": "Повтор запиту не змінює результат (GET, PUT, DELETE…). POST таким не є."
+   }
+  ]
+ },
+ "task": {
+  "requirements": [
+   {
+    "text": "Повторювати запити при мережевих помилках і 5xx з експоненційним backoff.",
+    "refs": [
+     "p:1"
+    ]
+   },
+   {
+    "text": "Покрити тестами.",
+    "refs": [
+     "p:1"
+    ]
+   },
+   {
+    "text": "Підключити в dashboard, але не для uploads.",
+    "refs": [
+     "p:1"
+    ]
+   },
+   {
+    "text": "Повторювати лише ідемпотентні методи.",
+    "refs": [
+     "q:toolu_01RetryAsk.1"
+    ]
+   }
+  ],
+  "criteria": [
+   {
+    "ref": "ac:1",
+    "text": "Ідемпотентні запити повторюються при мережевих помилках і 5xx",
+    "status": "met",
+    "refs": [
+     "qa:20261117-101245-ab12/a2/unit",
+     "qa:20261117-101245-ab12/a1/mock"
+    ],
+    "note": null
+   },
+   {
+    "ref": "ac:2",
+    "text": "POST/PATCH ніколи не повторюються",
+    "status": "met",
+    "refs": [
+     "qa:20261117-101245-ab12/a2/post",
+     "line:fetchkit/src/client.ts#R39-41"
+    ],
+    "note": null
+   },
+   {
+    "ref": "ac:3",
+    "text": "README описує опцію retry",
+    "status": "met",
+    "refs": [
+     "line:fetchkit/README.md#R44-53"
+    ],
+    "note": null
+   },
+   {
+    "ref": "ac:4",
+    "text": "Загальний час запиту обмежений",
+    "status": "not-met",
+    "refs": [
+     "f:20261117-101245-ab12/a1/f2",
+     "qa:20261117-101245-ab12/a2/timeout"
+    ],
+    "note": "Дедлайн рахується на кожну спробу окремо."
+   },
+   {
+    "ref": null,
+    "text": "dashboard працює з новим клієнтом",
+    "status": "manual",
+    "refs": [
+     "file:dashboard/src/api.ts"
+    ],
+    "note": "Перевірка пропущена; користувач перевірить на staging."
+   }
+  ],
+  "out_of_scope": [
+   {
+    "text": "Колбек `onRetry` для логування — перенесено в наступні кроки.",
+    "refs": [
+     "d:5",
+     "d:6"
+    ]
+   }
+  ]
+ },
+ "flow": {
+  "nodes": [
+   {
+    "id": "dash",
+    "label": "dashboard api",
+    "state": "changed",
+    "ref": "file:dashboard/src/api.ts",
+    "note": "retries: 2, uploads без ретраїв"
+   },
+   {
+    "id": "req",
+    "label": "Client.request",
+    "state": "changed",
+    "ref": "hunk:fetchkit/src/client.ts#H3",
+    "note": null
+   },
+   {
+    "id": "idem",
+    "label": "isIdempotent(method)",
+    "state": "new",
+    "ref": "file:fetchkit/src/retry.ts",
+    "note": "GET/HEAD/PUT/DELETE/OPTIONS"
+   },
+   {
+    "id": "retry",
+    "label": "withRetry + backoff",
+    "state": "new",
+    "ref": "file:fetchkit/src/retry.ts",
+    "note": "до 3 повторів"
+   },
+   {
+    "id": "fetch",
+    "label": "fetch()",
+    "state": "unchanged",
+    "ref": null,
+    "note": null
+   }
+  ],
+  "edges": [
+   {
+    "from": "dash",
+    "to": "req",
+    "label": null
+   },
+   {
+    "from": "req",
+    "to": "idem",
+    "label": null
+   },
+   {
+    "from": "idem",
+    "to": "retry",
+    "label": "так"
+   },
+   {
+    "from": "idem",
+    "to": "fetch",
+    "label": "ні"
+   },
+   {
+    "from": "retry",
+    "to": "fetch",
+    "label": "1..N разів"
+   }
+  ]
+ },
+ "decisions": [
+  {
+   "who": "user",
+   "chosen": "Повторювати лише ідемпотентні методи",
+   "alternatives": [
+    {
+     "option": "Усі запити (рекомендований варіант)",
+     "why_not": "POST може продублюватись, наприклад створити замовлення двічі"
+    }
+   ],
+   "why": "Користувач обрав цей варіант замість рекомендованого: дублювання POST неприйнятне.",
+   "refs": [
+    "q:toolu_01RetryAsk.1",
+    "d:1"
+   ],
+   "files": [
+    "file:fetchkit/src/client.ts",
+    "file:fetchkit/src/retry.ts"
+   ]
+  },
+  {
+   "who": "user",
+   "chosen": "Експоненційний backoff з jitter",
+   "alternatives": [
+    {
+     "option": "Без jitter",
+     "why_not": "Клієнти після збою повторюють синхронно"
+    },
+    {
+     "option": "Фіксовані 500 мс",
+     "why_not": "Навантажує сервер, що відновлюється"
+    }
+   ],
+   "why": "Рекомендований варіант, користувач погодився.",
+   "refs": [
+    "q:toolu_01RetryAsk.0"
+   ],
+   "files": [
+    "file:fetchkit/src/retry.ts"
+   ]
+  },
+  {
+   "who": "user",
+   "chosen": "Не вмикати ретраї для uploads",
+   "alternatives": [],
+   "why": "Великі тіла запитів: повтор дорогий.",
+   "refs": [
+    "p:1"
+   ],
+   "files": [
+    "file:dashboard/src/api.ts"
+   ]
+  },
+  {
+   "who": "agent",
+   "chosen": "Equal jitter: затримка в межах [exp/2, exp]",
+   "alternatives": [
+    {
+     "option": "Full jitter [0, exp]",
+     "why_not": "Затримка може бути ~0 мс, і всі клієнти вдарять одночасно"
+    },
+    {
+     "option": "Без jitter",
+     "why_not": "Користувач обрав варіант з jitter"
+    }
+   ],
+   "why": "Зберігає мінімальну паузу і водночас розносить повтори в часі.",
+   "refs": [
+    "d:2",
+    "line:fetchkit/src/retry.ts#R21-23"
+   ],
+   "files": [
+    "file:fetchkit/src/retry.ts"
+   ]
+  },
+  {
+   "who": "sub-agent",
+   "chosen": "Передавати `sleep` у `withRetry` як параметр замість fake timers",
+   "alternatives": [
+    {
+     "option": "vi.useFakeTimers()",
+     "why_not": "Тести залежали б від внутрішньої реалізації таймерів vitest"
+    }
+   ],
+   "why": "Тести виконуються за 0.4 с і не потребують керування таймерами.",
+   "refs": [
+    "d:4",
+    "ag:herdr-impl-7f3a"
+   ],
+   "files": [
+    "file:fetchkit/tests/retry.test.ts"
+   ]
+  },
+  {
+   "who": "assumption",
+   "chosen": "Відхилений `fetch()` для ідемпотентного методу завжди безпечно повторити",
+   "alternatives": [],
+   "why": "обґрунтування не записано",
+   "refs": [
+    "d:3"
+   ],
+   "files": [
+    "file:fetchkit/src/retry.ts"
+   ]
+  },
+  {
+   "who": "agent",
+   "chosen": "Не додавати колбек `onRetry` з кроку 3 плану",
+   "alternatives": [
+    {
+     "option": "Реалізувати за планом",
+     "why_not": "Жоден споживач його поки не потребує"
+    }
+   ],
+   "why": "Менший публічний API; перенесено в наступні кроки.",
+   "refs": [
+    "d:5",
+    "plan:1"
+   ],
+   "files": []
+  }
+ ],
+ "changes": {
+  "reading_order": [
+   "file:fetchkit/src/retry.ts",
+   "file:fetchkit/src/client.ts",
+   "file:fetchkit/tests/retry.test.ts",
+   "file:dashboard/src/api.ts",
+   "file:fetchkit/README.md",
+   "file:fetchkit/package.json"
+  ],
+  "files": [
+   {
+    "ref": "file:fetchkit/src/retry.ts",
+    "role": "Нова логіка повторів",
+    "why": {
+     "text": "Уся логіка повторів зібрана в окремому модулі без залежності від `Client`, щоб її можна було тестувати ізольовано.",
+     "refs": [
+      "plan:1",
+      "d:4"
+     ]
+    },
+    "comments": [
+     {
+      "anchor": "line:fetchkit/src/retry.ts#R8-13",
+      "kind": "what",
+      "text": "Типові налаштування: 3 повтори, 200 мс база, стеля 5 с. `retryOn` повторює при мережевій помилці (`err` задано) або статусі ≥ 500; 4xx не повторюються.",
+      "refs": [
+       "p:1"
+      ]
+     },
+     {
+      "anchor": "line:fetchkit/src/retry.ts#R15-19",
+      "kind": "why",
+      "text": "Список ідемпотентних методів — це вибір користувача: POST і PATCH не повторюються. Метод без значення трактується як GET, як у самому `fetch`.",
+      "refs": [
+       "q:toolu_01RetryAsk.1",
+       "d:1"
+      ]
+     },
+     {
+      "anchor": "line:fetchkit/src/retry.ts#R21-23",
+      "kind": "why",
+      "text": "Equal jitter: затримка випадкова, але не менша за половину експоненти. `rand` передається параметром, щоб тест міг зафіксувати значення.",
+      "refs": [
+       "d:2"
+      ]
+     },
+     {
+      "anchor": "line:fetchkit/src/retry.ts#R33-45",
+      "kind": "what",
+      "text": "Цикл виконує запит, ловить виняток і вирішує, чи повторювати. Після останньої спроби мережева помилка прокидається далі, а відповідь (навіть 5xx) повертається викликачу.",
+      "refs": [
+       "run:20261117-101245-ab12/a2"
+      ]
+     },
+     {
+      "anchor": "line:fetchkit/src/retry.ts#R42",
+      "kind": "note",
+      "text": "Цього рядка не було в першій спробі — помилка губилась. Його додано після зауваження ревʼюера.",
+      "refs": [
+       "f:20261117-101245-ab12/a1/f1"
+      ]
+     }
+    ],
+    "trivial_hunks": []
+   },
+   {
+    "ref": "file:fetchkit/src/client.ts",
+    "role": "Точка входу всіх запитів",
+    "why": {
+     "text": "`Client.request` — єдине місце, де викликається `fetch`, тому ретраї вмикаються тут, а не в кожному виклику.",
+     "refs": [
+      "ag:explore-1c2d",
+      "hunk:fetchkit/src/client.ts#H3"
+     ]
+    },
+    "comments": [
+     {
+      "anchor": "hunk:fetchkit/src/client.ts#H2",
+      "kind": "what",
+      "text": "Нова опція клієнта: часткове перевизначення налаштувань повторів або `false`, щоб вимкнути їх повністю (так зроблено для uploads).",
+      "refs": [
+       "file:dashboard/src/api.ts"
+      ]
+     },
+     {
+      "anchor": "line:fetchkit/src/client.ts#R32-38",
+      "kind": "what",
+      "text": "Запит загорнуто у функцію `send`, щоб `withRetry` міг викликати його кілька разів. Тіло запиту серіалізується щоразу заново.",
+      "refs": [
+       "hunk:fetchkit/src/client.ts#H3"
+      ]
+     },
+     {
+      "anchor": "line:fetchkit/src/client.ts#R39-43",
+      "kind": "why",
+      "text": "Повтори вмикаються лише для ідемпотентних методів і якщо клієнт їх не вимкнув. Налаштування клієнта накладаються поверх `DEFAULT_RETRY`.",
+      "refs": [
+       "q:toolu_01RetryAsk.1"
+      ]
+     },
+     {
+      "anchor": "line:fetchkit/src/client.ts#R37",
+      "kind": "risk",
+      "text": "Тайм-аут створюється на кожну спробу, тож загальний час може сягнути (retries+1) × timeoutMs плюс паузи. Ревʼюер це помітив, зауваження відкрите.",
+      "refs": [
+       "f:20261117-101245-ab12/a1/f2",
+       "d:7"
+      ]
+     }
+    ],
+    "trivial_hunks": [
+     {
+      "ref": "hunk:fetchkit/src/client.ts#H1",
+      "reason": "імпорт"
+     }
+    ]
+   },
+   {
+    "ref": "file:fetchkit/tests/retry.test.ts",
+    "role": "Тести логіки повторів",
+    "why": {
+     "text": "Покриває три сценарії з вимог: успіх після 5xx, прокидання мережевої помилки, межі backoff, плюс POST.",
+     "refs": [
+      "p:1",
+      "qa:20261117-101245-ab12/a2/unit"
+     ]
+    },
+    "comments": [
+     {
+      "anchor": "line:fetchkit/tests/retry.test.ts#R16-19",
+      "kind": "why",
+      "text": "Цей тест додано після першої спроби: саме він ловить проблему, яку знайшов ревʼюер.",
+      "refs": [
+       "f:20261117-101245-ab12/a1/f1",
+       "qa:20261117-101245-ab12/a1/unit"
+      ]
+     },
+     {
+      "anchor": "line:fetchkit/tests/retry.test.ts#R22-25",
+      "kind": "what",
+      "text": "`rand` фіксується в 0 і 1, щоб перевірити обидві межі: мінімум exp/2 і стелю `maxDelayMs`.",
+      "refs": [
+       "d:2"
+      ]
+     }
+    ],
+    "trivial_hunks": []
+   },
+   {
+    "ref": "file:dashboard/src/api.ts",
+    "role": "Клієнти dashboard",
+    "why": {
+     "text": "Основний API отримує помірні ретраї; uploads вимкнено за вимогою користувача.",
+     "refs": [
+      "p:1"
+     ]
+    },
+    "comments": [
+     {
+      "anchor": "line:dashboard/src/api.ts#R9",
+      "kind": "why",
+      "text": "Для інтерактивного UI менше повторів і нижча стеля (2 с), щоб користувач не чекав довго.",
+      "refs": [
+       "d:2"
+      ]
+     },
+     {
+      "anchor": "line:dashboard/src/api.ts#R11-12",
+      "kind": "what",
+      "text": "Окремий клієнт для завантажень з `retry: false`: великі тіла не надсилаються повторно.",
+      "refs": [
+       "p:1"
+      ]
+     }
+    ],
+    "trivial_hunks": [
+     {
+      "ref": "hunk:dashboard/src/api.ts#H1",
+      "reason": "перейменування імпорту"
+     }
+    ]
+   },
+   {
+    "ref": "file:fetchkit/README.md",
+    "role": "Документація",
+    "why": {
+     "text": "Нова опція має бути описана для споживачів бібліотеки.",
+     "refs": [
+      "ac:3"
+     ]
+    },
+    "comments": [
+     {
+      "anchor": "hunk:fetchkit/README.md#H1",
+      "kind": "what",
+      "text": "Розділ «Retries»: які методи повторюються, типові значення і як вимкнути.",
+      "refs": [
+       "ac:3"
+      ]
+     }
+    ],
+    "trivial_hunks": []
+   },
+   {
+    "ref": "file:fetchkit/package.json",
+    "role": "Версія пакета",
+    "why": {
+     "text": "Нова можливість без зламу API — мінорна версія 1.5.0.",
+     "refs": [
+      "plan:1"
+     ]
+    },
+    "comments": [],
+    "trivial_hunks": [
+     {
+      "ref": "hunk:fetchkit/package.json#H1",
+      "reason": "підняття версії"
+     }
+    ]
+   }
+  ],
+  "groups": [
+   {
+    "title": "Lock-файл",
+    "class": "lock",
+    "files": [
+     "file:fetchkit/package-lock.json"
+    ],
+    "note": "Оновлено автоматично через `npm version minor`."
+   }
+  ]
+ },
+ "verification": {
+  "summary": [
+   {
+    "text": "fetchkit: дві спроби verify-loop. Перша впала через проглинуту мережеву помилку, друга пройшла: тести, tsc і перевірка POST.",
+    "refs": [
+     "run:20261117-101245-ab12/a1",
+     "run:20261117-101245-ab12/a2"
+    ]
+   }
+  ],
+  "gaps": [
+   {
+    "text": "dashboard не перевірено незалежно: користувач пропустив verify-loop.",
+    "refs": [
+     "file:dashboard/src/api.ts"
+    ]
+   },
+   {
+    "text": "Загальний дедлайн запиту не перевірявся.",
+    "refs": [
+     "qa:20261117-101245-ab12/a2/timeout"
+    ]
+   }
+  ]
+ },
+ "investigation": null,
+ "result": {
+  "works_now": [
+   {
+    "text": "GET/PUT/DELETE запити в fetchkit автоматично повторюються при 5xx і мережевих помилках.",
+    "refs": [
+     "qa:20261117-101245-ab12/a2/unit"
+    ]
+   },
+   {
+    "text": "POST відправляється рівно один раз.",
+    "refs": [
+     "qa:20261117-101245-ab12/a2/post"
+    ]
+   }
+  ],
+  "how_to_try": [
+   {
+    "text": "Запустити тести fetchkit",
+    "command": "cd fetchkit && npx vitest run tests/retry.test.ts",
+    "refs": []
+   },
+   {
+    "text": "Подивитися повтори в dashboard: зупинити API на staging і відкрити сторінку — у DevTools буде 3 запити.",
+    "command": null,
+    "refs": []
+   }
+  ],
+  "not_done": [
+   {
+    "text": "Колбек `onRetry` не реалізовано.",
+    "refs": [
+     "d:5"
+    ]
+   }
+  ],
+  "followups": [
+   {
+    "text": "Додати `onRetry` для логування й метрик.",
+    "refs": [
+     "d:6",
+     "f:20261117-101245-ab12/a2/f1"
+    ]
+   },
+   {
+    "text": "Обмежити загальний дедлайн через один `AbortSignal` на весь запит.",
+    "refs": [
+     "f:20261117-101245-ab12/a1/f2"
+    ]
+   }
+  ]
+ },
+ "risks": [
+  {
+   "text": "Загальний час запиту може сягнути ~40 с при типових налаштуваннях.",
+   "severity": "medium",
+   "check": "Перевірити тайм-аути на staging з вимкненим API.",
+   "refs": [
+    "f:20261117-101245-ab12/a1/f2",
+    "d:7"
+   ]
+  },
+  {
+   "text": "Припущення: відхилений fetch безпечно повторити. Для PUT з побічними ефектами на сервері це може бути не так.",
+   "severity": "low",
+   "check": "Переглянути PUT-ендпоінти dashboard.",
+   "refs": [
+    "d:3"
+   ]
+  }
+ ],
+ "retro": {
+  "went_well": [
+   {
+    "text": "Ревʼюер знайшов проглинуту мережеву помилку до злиття.",
+    "refs": [
+     "f:20261117-101245-ab12/a1/f1"
+    ]
+   },
+   {
+    "text": "Інʼєкція `sleep` зробила тести швидкими (0.4 с).",
+    "refs": [
+     "d:4"
+    ]
+   }
+  ],
+  "went_badly": [
+   {
+    "text": "Перша спроба вийшла без тесту на сценарій «всі спроби впали».",
+    "refs": [
+     "qa:20261117-101245-ab12/a1/unit"
+    ]
+   },
+   {
+    "text": "Загальний дедлайн лишився відкритим питанням.",
+    "refs": [
+     "f:20261117-101245-ab12/a1/f2"
+    ]
+   }
+  ],
+  "source": "vloop-retro"
+ }
+}

@@ -1,0 +1,1 @@
+{"schema": 1, "run_id": "RUN1", "kind": "loop", "session_id": "root-1", "repo": {"key": "k1", "root": "/work/boom", "slug": "boom", "branch": "main"}, "target": {"base_tree": "aaaa"}, "attempts": [{"n": 1, "result": "pass"}]}

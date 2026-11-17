@@ -1,0 +1,270 @@
+{
+ "schema": 1,
+ "language": "en",
+ "task_type": "code",
+ "root_session": "root1",
+ "title": "Demo",
+ "repos": [
+  {
+   "rk": "demo",
+   "path": "/tmp/demo",
+   "branch": "main",
+   "base": null,
+   "verify": {
+    "state": "passed",
+    "runs": [
+     "run:r1"
+    ],
+    "skip_reason": null
+   },
+   "summary": {
+    "files": 4,
+    "added": 10,
+    "removed": 2
+   },
+   "files": [
+    {
+     "id": "file:demo/src/app.py",
+     "path": "src/app.py",
+     "old_path": null,
+     "status": "modified",
+     "added": 4,
+     "removed": 0,
+     "lang": null,
+     "class": "source",
+     "priority": 1,
+     "diff_source": "git",
+     "hunks": [
+      {
+       "id": "hunk:demo/src/app.py#H1",
+       "old_start": 10,
+       "old_lines": 3,
+       "new_start": 10,
+       "new_lines": 5,
+       "header": "@@ -10,3 +10,5 @@ def run",
+       "lines": [
+        [
+         " ",
+         10,
+         10,
+         "ctx"
+        ],
+        [
+         " ",
+         11,
+         11,
+         "ctx"
+        ],
+        [
+         " ",
+         12,
+         12,
+         "ctx"
+        ],
+        [
+         "+",
+         null,
+         13,
+         "added"
+        ],
+        [
+         "+",
+         null,
+         14,
+         "added"
+        ]
+       ]
+      },
+      {
+       "id": "hunk:demo/src/app.py#H2",
+       "old_start": 40,
+       "old_lines": 2,
+       "new_start": 42,
+       "new_lines": 4,
+       "header": "@@ -40,2 +42,4 @@ def stop",
+       "lines": [
+        [
+         " ",
+         40,
+         42,
+         "ctx"
+        ],
+        [
+         " ",
+         41,
+         43,
+         "ctx"
+        ],
+        [
+         "+",
+         null,
+         44,
+         "added"
+        ],
+        [
+         "+",
+         null,
+         45,
+         "added"
+        ]
+       ]
+      }
+     ],
+     "rank": 1,
+     "flags": []
+    },
+    {
+     "id": "file:demo/tests/test_app.py",
+     "path": "tests/test_app.py",
+     "old_path": null,
+     "status": "added",
+     "added": 6,
+     "removed": 0,
+     "lang": null,
+     "class": "test",
+     "priority": 1,
+     "diff_source": "git",
+     "hunks": [
+      {
+       "id": "hunk:demo/tests/test_app.py#H1",
+       "old_start": 0,
+       "old_lines": 0,
+       "new_start": 1,
+       "new_lines": 6,
+       "header": "@@ -0,0 +1,6 @@",
+       "lines": [
+        [
+         "+",
+         null,
+         1,
+         "added"
+        ],
+        [
+         "+",
+         null,
+         2,
+         "added"
+        ],
+        [
+         "+",
+         null,
+         3,
+         "added"
+        ],
+        [
+         "+",
+         null,
+         4,
+         "added"
+        ],
+        [
+         "+",
+         null,
+         5,
+         "added"
+        ],
+        [
+         "+",
+         null,
+         6,
+         "added"
+        ]
+       ]
+      }
+     ],
+     "rank": 1,
+     "flags": []
+    },
+    {
+     "id": "file:demo/README.md",
+     "path": "README.md",
+     "old_path": null,
+     "status": "modified",
+     "added": 1,
+     "removed": 0,
+     "lang": null,
+     "class": "docs",
+     "priority": 1,
+     "diff_source": "git",
+     "hunks": [
+      {
+       "id": "hunk:demo/README.md#H1",
+       "old_start": 1,
+       "old_lines": 2,
+       "new_start": 1,
+       "new_lines": 3,
+       "header": "@@ -1,2 +1,3 @@",
+       "lines": [
+        [
+         " ",
+         1,
+         1,
+         "ctx"
+        ],
+        [
+         " ",
+         2,
+         2,
+         "ctx"
+        ],
+        [
+         "+",
+         null,
+         3,
+         "added"
+        ]
+       ]
+      }
+     ],
+     "rank": 1,
+     "flags": []
+    },
+    {
+     "id": "file:demo/package-lock.json",
+     "path": "package-lock.json",
+     "old_path": null,
+     "status": "modified",
+     "added": 1,
+     "removed": 0,
+     "lang": null,
+     "class": "lock",
+     "priority": 1,
+     "diff_source": "git",
+     "hunks": [
+      {
+       "id": "hunk:demo/package-lock.json#H1",
+       "old_start": 5,
+       "old_lines": 2,
+       "new_start": 5,
+       "new_lines": 3,
+       "header": "@@ -5,2 +5,3 @@",
+       "lines": [
+        [
+         " ",
+         5,
+         5,
+         "ctx"
+        ],
+        [
+         " ",
+         6,
+         6,
+         "ctx"
+        ],
+        [
+         "+",
+         null,
+         7,
+         "added"
+        ]
+       ]
+      }
+     ],
+     "rank": 1,
+     "flags": []
+    }
+   ],
+   "diff_source": "git"
+  }
+ ]
+}

@@ -1,0 +1,23 @@
+{
+  "files": [
+    {
+      "ref": "file:demo/src/app.py",
+      "why": {
+        "text": "x",
+        "refs": [
+          "p:1"
+        ]
+      },
+      "role": "entrypoint",
+      "comments": [
+        {
+          "anchor": "line:demo/src/app.py#R11-43",
+          "kind": "what",
+          "text": "crosses",
+          "refs": []
+        }
+      ],
+      "trivial_hunks": []
+    }
+  ]
+}

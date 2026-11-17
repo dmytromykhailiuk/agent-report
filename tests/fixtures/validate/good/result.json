@@ -1,0 +1,33 @@
+{
+  "works_now": [
+    {
+      "text": "stop exits cleanly.",
+      "refs": [
+        "qa:r1/a1/q1"
+      ]
+    }
+  ],
+  "how_to_try": [
+    {
+      "text": "Run it",
+      "command": "app stop",
+      "refs": []
+    }
+  ],
+  "not_done": [
+    {
+      "text": "Restart.",
+      "refs": [
+        "p:2"
+      ]
+    }
+  ],
+  "followups": [
+    {
+      "text": "Add restart.",
+      "refs": [
+        "d:1"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "project": {
+    "text": "A small demo app.",
+    "refs": [
+      "file:demo/README.md"
+    ]
+  },
+  "where": {
+    "text": "App entrypoint.",
+    "refs": [
+      "file:demo/src/app.py"
+    ],
+    "breadcrumb": [
+      "src",
+      "app.py"
+    ]
+  },
+  "glossary": [
+    {
+      "term": "stop",
+      "definition": "graceful shutdown"
+    }
+  ]
+}

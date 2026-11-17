@@ -1,0 +1,2 @@
+{"isSidechain": true, "agentId": "a1", "type": "user", "message": {"role": "user", "content": "Search the repo for retry helpers."}, "uuid": "a1u", "timestamp": "2026-11-10T09:00:20.000Z", "sessionId": "aaaaaaaa-0000-4000-8000-000000000001"}
+{"isSidechain": true, "agentId": "a1", "type": "assistant", "message": {"model": "claude-sonnet-5-5", "role": "assistant", "content": [{"type": "text", "text": "Found src/http.ts."}]}, "uuid": "a1a", "timestamp": "2026-11-10T09:00:50.000Z", "sessionId": "aaaaaaaa-0000-4000-8000-000000000001"}

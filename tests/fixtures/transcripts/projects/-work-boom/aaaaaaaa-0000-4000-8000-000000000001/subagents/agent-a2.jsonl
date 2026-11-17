@@ -1,0 +1,2 @@
+{"isSidechain": true, "agentId": "a2", "type": "user", "message": {"role": "user", "content": "Review the diff."}, "uuid": "a2u", "timestamp": "2026-11-10T09:05:00.000Z", "sessionId": "aaaaaaaa-0000-4000-8000-000000000001"}
+{"isSidechain": true, "agentId": "a2", "type": "assistant", "message": {"model": "claude-sonnet-5-5", "role": "assistant", "content": [{"type": "text", "text": "Verdict: pass."}]}, "uuid": "a2a", "timestamp": "2026-11-10T09:05:20.000Z", "sessionId": "aaaaaaaa-0000-4000-8000-000000000001"}

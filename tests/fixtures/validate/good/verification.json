@@ -1,0 +1,18 @@
+{
+  "summary": [
+    {
+      "text": "Verify loop passed.",
+      "refs": [
+        "run:r1/a1"
+      ]
+    }
+  ],
+  "gaps": [
+    {
+      "text": "No browser QA.",
+      "refs": [
+        "file:demo/src/app.py"
+      ]
+    }
+  ]
+}

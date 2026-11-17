@@ -1,0 +1,29 @@
+[
+  {
+    "who": "user",
+    "chosen": "graceful stop",
+    "alternatives": [
+      {
+        "option": "kill",
+        "why_not": "loses data"
+      }
+    ],
+    "why": "user picked it",
+    "refs": [
+      "q:toolu1"
+    ],
+    "files": []
+  },
+  {
+    "who": "agent",
+    "chosen": "signal handler",
+    "alternatives": [],
+    "why": "rationale not recorded",
+    "refs": [
+      "d:1"
+    ],
+    "files": [
+      "file:demo/src/app.py"
+    ]
+  }
+]

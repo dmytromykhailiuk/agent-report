@@ -1,0 +1,1 @@
+{"verdict": "fail", "checks": [{"id": "C1", "criterion": "greet() returns a greeting with the name", "method": "run", "result": "fail", "evidence": ["python3 -c ...: Hello"], "notes": "name missing"}]}
