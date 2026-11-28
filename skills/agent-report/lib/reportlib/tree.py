@@ -1,7 +1,7 @@
 import os
 from pathlib import Path
 
-from . import core, transcript
+from . import core, snapshot, transcript
 
 PROMPT_LIMIT = 1500
 RESULT_LIMIT = 3000
@@ -116,6 +116,38 @@ def _result_from_dir(d):
     return text, str(path)
 
 
+def _done_from_dirs(dirs):
+    for d in dirs:
+        if not d:
+            continue
+        doc = core.read_json(Path(d) / snapshot.DONE_FILE, None)
+        if isinstance(doc, dict):
+            return doc
+    return None
+
+
+def _done_artifacts(doc, snap_dir, max_bytes):
+    out = []
+    for art in snapshot.done_artifacts(doc):
+        copy = Path(snap_dir) / art["rel"] if snap_dir else None
+        saved = copy is not None and copy.is_file()
+        if saved:
+            path = str(copy)
+        elif snapshot.source_problem(art["source"], max_bytes) is None:
+            path = art["source"]
+        else:
+            path = None
+        out.append({"name": art["name"], "path": path, "source": art["source"], "saved": saved})
+    return out
+
+
+def _read_artifact(art, max_bytes):
+    if art["saved"]:
+        return _read_text(art["path"])
+    data = snapshot.read_untrusted(art["path"], max_bytes)
+    return data.decode("utf-8", errors="replace") if data is not None else None
+
+
 def _prompt_from_dir(d):
     return _read_text(Path(d) / "prompt.md")
 
@@ -137,6 +169,8 @@ def _new_agent(agent_id, kind):
         "prompt_excerpt": "",
         "result_excerpt": "",
         "result_path": None,
+        "done_status": None,
+        "artifacts": [],
         "verifier": False,
         "usd": None,
         "wall_s": None,
@@ -300,7 +334,17 @@ def build_tree(root, cost_agents=None, launches_dir=None, state_session_dir=None
                 agent["kind"] = "headless"
         agent["_config_dir"] = launch["config_dir"] if launch else None
         prompt = result = result_path = None
-        for d in (snap_dir, launch["agent_dir"] if launch else None):
+        dirs = (snap_dir, launch["agent_dir"] if launch else None)
+        done = _done_from_dirs(dirs)
+        if done is not None:
+            agent["done_status"] = done.get("status") if isinstance(done.get("status"), str) else None
+            max_bytes = snapshot.max_file_bytes()
+            agent["artifacts"] = _done_artifacts(done, snap_dir, max_bytes)
+            for art in agent["artifacts"]:
+                if art["name"] == snapshot.RESULT_KEY and art["path"]:
+                    result = _read_artifact(art, max_bytes)
+                    result_path = art["path"] if result is not None else None
+        for d in dirs:
             if not d:
                 continue
             prompt = prompt or _prompt_from_dir(d)

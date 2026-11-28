@@ -323,6 +323,9 @@ class Builder:
                 "active_s": a.get("active_s"), "start": _iso(a.get("started_at")), "end": _iso(a.get("ended_at")),
                 "running": False, "verifier": bool(a.get("verifier")),
                 "prompt_excerpt": a.get("prompt_excerpt") or "", "result_excerpt": a.get("result_excerpt") or "",
+                "done_status": a.get("done_status"),
+                "artifacts": [{"name": x["name"], "path": x["path"], "saved": x["saved"]}
+                              for x in a.get("artifacts") or [] if isinstance(x, dict)],
             }
             out.append(item)
             label = f"{item['role']} ({item['model']})" if item["model"] else item["role"]

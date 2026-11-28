@@ -86,8 +86,12 @@ the snapshot the fact came from).
   "agents": [{"id": "ag:<id>", "parent": str|null, "role": str, "kind": "main"|"builtin"|"herdr"|"headless",
               "purpose": str|null, "model": str|null, "effort": str|null, "usd": number|null,
               "wall_s": number|null, "active_s": number|null, "start": ISO|null, "end": ISO|null,
-              "running": bool, "verifier": bool, "prompt_excerpt": str, "result_excerpt": str}],
+              "running": bool, "verifier": bool, "prompt_excerpt": str, "result_excerpt": str,
+              "done_status": str|null, "artifacts": [{"name": str, "path": str|null, "saved": bool}]}],
                                      # the main session is "ag:main"; verifier = a verify-loop agent
+                                     # done_status / artifacts: from an interactive herdr agent's done.json
+                                     # ("result" = its result_file, other names = its --path entries;
+                                     # saved = copied into the report state, path = that copy or the live file)
   "repos": [{
       "rk": str, "path": str, "branch": str|null, "base": str|null, "git": bool,
       "diff_source": "git"|"vloop-attempt"|"transcript"|"none",

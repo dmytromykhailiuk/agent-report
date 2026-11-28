@@ -1,6 +1,8 @@
 import json
 import os
+import re
 import shutil
+import stat
 import tempfile
 import time
 from pathlib import Path
@@ -19,7 +21,10 @@ ATTEMPT_FILES = (
     "tree",
 )
 RUN_FILES = ("context.json", "brief.md", "prompts.md")
-HERDR_FILES = ("meta.json", "prompt.md", "result.md", "result.json")
+HERDR_FILES = ("meta.json", "prompt.md", "result.md", "result.json", "done.json")
+DONE_FILE = "done.json"
+ARTIFACTS_DIR = "artifacts"
+RESULT_KEY = "result"
 STATUS_BUDGET_S = 8.0
 
 
@@ -55,6 +60,12 @@ class Copier:
         self.dirty = False
         self.copied = 0
 
+    def skip(self, rel, src, reason):
+        entry = {"path": rel, "source": str(src), "reason": reason}
+        if entry not in self.skipped:
+            self.skipped.append(entry)
+            self.dirty = True
+
     def copy(self, src: Path, rel: str, tail=None):
         try:
             st = src.stat()
@@ -66,7 +77,7 @@ class Copier:
         if self.files.get(rel) == sig:
             return
         if tail is None and st.st_size > self.max_bytes:
-            entry = {"path": rel, "source": str(src), "size": st.st_size}
+            entry = {"path": rel, "source": str(src), "size": st.st_size, "reason": "too-large"}
             if entry not in self.skipped:
                 self.skipped.append(entry)
                 self.dirty = True
@@ -82,6 +93,31 @@ class Copier:
                 dest.write_bytes(data)
             else:
                 shutil.copyfile(src, dest)
+        except OSError:
+            return
+        self.files[rel] = sig
+        self.copied += 1
+        self.dirty = True
+
+    def copy_untrusted(self, src: str, rel: str):
+        reason = source_problem(src, self.max_bytes)
+        if reason == "missing":
+            return
+        if reason:
+            self.skip(rel, src, reason)
+            return
+        st = os.lstat(src)
+        sig = [st.st_mtime_ns, st.st_size]
+        if self.files.get(rel) == sig:
+            return
+        data = read_untrusted(src, self.max_bytes)
+        if data is None:
+            self.skip(rel, src, "unreadable")
+            return
+        dest = self.snap / rel
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            dest.write_bytes(data)
         except OSError:
             return
         self.files[rel] = sig
@@ -201,10 +237,111 @@ def _herdr_dirs(members):
     return out
 
 
-def sweep(root, sid=None):
-    cfg = core.load_config()
+def _safe_name(text):
+    return re.sub(r"[^A-Za-z0-9_.-]+", "_", str(text)).strip("._") or "file"
+
+
+def _unique(name, used):
+    if name not in used:
+        return name
+    stem, ext = os.path.splitext(name)
+    n = 2
+    while f"{stem}-{n}{ext}" in used:
+        n += 1
+    return f"{stem}-{n}{ext}"
+
+
+def done_artifacts(doc):
+    if not isinstance(doc, dict):
+        return []
+    entries = []
+    if isinstance(doc.get("result_file"), str) and doc["result_file"]:
+        entries.append((RESULT_KEY, doc["result_file"]))
+    paths = doc.get("paths")
+    if isinstance(paths, dict):
+        for key in sorted(paths, key=str):
+            if isinstance(paths[key], str) and paths[key] and str(key) != RESULT_KEY:
+                entries.append((str(key), paths[key]))
+    out = []
+    used = set()
+    for key, src in entries:
+        name = _unique(f"{_safe_name(key)}-{_safe_name(os.path.basename(src))}", used)
+        used.add(name)
+        out.append({"name": key, "source": src, "rel": f"{ARTIFACTS_DIR}/{name}"})
+    return out
+
+
+def max_file_bytes(cfg=None):
+    cfg = core.load_config() if cfg is None else cfg
     max_mb = (cfg.get("snapshot") or {}).get("max_file_mb", 5)
-    copier = Copier(root, int(float(max_mb) * 1024 * 1024))
+    return int(float(max_mb) * 1024 * 1024)
+
+
+def _user_symlink_in(path):
+    parts = path.split(os.sep)
+    for i in range(2, len(parts) + 1):
+        prefix = os.sep.join(parts[:i])
+        try:
+            st = os.lstat(prefix)
+        except OSError:
+            return False
+        if stat.S_ISLNK(st.st_mode) and st.st_uid != 0:
+            return True
+    return False
+
+
+def source_problem(path, max_bytes):
+    """System symlinks such as macOS /var and /tmp are root-owned, so only symlinks a user could plant are refused."""
+    if not isinstance(path, str) or not path or "\0" in path:
+        return "invalid"
+    if not os.path.isabs(path):
+        return "not-absolute"
+    if ".." in path.split(os.sep):
+        return "not-normalized"
+    try:
+        st = os.lstat(path)
+    except (OSError, ValueError):
+        return "missing"
+    if stat.S_ISLNK(st.st_mode):
+        return "symlink"
+    if not stat.S_ISREG(st.st_mode):
+        return "not-regular"
+    if _user_symlink_in(os.path.dirname(path)):
+        return "symlinked-parent"
+    if st.st_size > max_bytes:
+        return "too-large"
+    return None
+
+
+def read_untrusted(path, max_bytes):
+    if source_problem(path, max_bytes):
+        return None
+    try:
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0))
+    except OSError:
+        return None
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            return None
+        with os.fdopen(fd, "rb") as f:
+            fd = None
+            data = f.read(max_bytes + 1)
+    except OSError:
+        return None
+    finally:
+        if fd is not None:
+            os.close(fd)
+    return data if len(data) <= max_bytes else None
+
+
+def _copy_done_artifacts(copier, d):
+    doc = core.read_json(d / DONE_FILE, None)
+    for art in done_artifacts(doc):
+        copier.copy_untrusted(art["source"], f"herdr/{d.name}/{art['rel']}")
+
+
+def sweep(root, sid=None):
+    copier = Copier(root, max_file_bytes())
     members = _members(root)
     sids = [root] + [s for s in members if s != root]
     if sid and sid not in sids:
@@ -223,6 +360,7 @@ def sweep(root, sid=None):
     for d in _herdr_dirs(members):
         for name in HERDR_FILES:
             copier.copy(d / name, f"herdr/{d.name}/{name}")
+        _copy_done_artifacts(copier, d)
     copier.save()
     return {"runs": sorted(runs), "copied": copier.copied, "skipped": len(copier.skipped)}
 

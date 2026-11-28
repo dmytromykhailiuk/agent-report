@@ -138,6 +138,30 @@ class CollectTest(Scenario):
         self.assertEqual(stamps, sorted(stamps))
         self.assertEqual(ev[f"file:boom/src/app.py"]["target"], "changes.file:boom/src/app.py")
 
+    def test_done_agent_facts(self):
+        self.full_session()
+        hid = "planner-done1"
+        snap = core.session_dir(self.sid) / "snap" / "herdr" / hid
+        write_json(snap / "meta.json", {"id": hid, "role": "planner", "session_id": "s-planner-done",
+                                        "status": "done", "parent_session_id": self.sid})
+        (snap / "result.md").write_text("Done: status 'approved' recorded")
+        write_json(snap / "done.json", {"status": "approved", "result_file": "/gone/plan.md",
+                                        "paths": {"plan": "/gone/plan.md", "notes": "/gone/notes.md"}})
+        (snap / "artifacts").mkdir()
+        (snap / "artifacts" / "result-plan.md").write_text("the real plan")
+        (snap / "artifacts" / "plan-plan.md").write_text("the real plan")
+        _, _, facts, _ = self.collect(lang="en")
+        [a] = [x for x in facts["agents"] if x["done_status"] is not None]
+        self.assertEqual(a["done_status"], "approved")
+        self.assertEqual(a["result_excerpt"], "the real plan")
+        self.assertEqual(a["artifacts"], [
+            {"name": "result", "path": str(snap / "artifacts" / "result-plan.md"), "saved": True},
+            {"name": "notes", "path": None, "saved": False},
+            {"name": "plan", "path": str(snap / "artifacts" / "plan-plan.md"), "saved": True},
+        ])
+        main = facts["agents"][0]
+        self.assertEqual((main["done_status"], main["artifacts"]), (None, []))
+
     def test_prepare_batches_and_scoped_validate(self):
         self.full_session()
         out, rdir, facts, ev = self.collect()

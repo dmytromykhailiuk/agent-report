@@ -1,5 +1,6 @@
 import json
 import unittest
+import unittest.mock
 from pathlib import Path
 
 import helpers  # noqa: F401
@@ -189,6 +190,97 @@ class TreeTest(unittest.TestCase):
         sub = agents["explore-abc123"]
         self.assertEqual((sub["sid"], sub["parent"], sub["kind"], sub["model"]), (child, "main", "herdr", "haiku"))
         self.assertEqual(sub["ended_at"], "2026-11-17T10:05:00+00:00")
+
+    def test_interactive_done_result(self):
+        root = "ffffffff-0000-4000-8000-000000000006"
+        hid = "planner-1a2b"
+        snap = core.session_dir(root) / "snap" / "herdr" / hid
+        write_json(snap / "meta.json", {"id": hid, "role": "planner", "session_id": "s-planner", "status": "done",
+                                        "parent_session_id": root})
+        (snap / "result.md").write_text("Done: status 'approved' recorded")
+        live = HOME / "agent-session" / root / hid
+        live.mkdir(parents=True, exist_ok=True)
+        (live / "notes.md").write_text("live notes")
+        write_json(snap / "done.json", {"status": "approved", "result_file": str(live / "plan.md"),
+                                        "paths": {"plan": str(live / "plan.md"), "notes": str(live / "notes.md"),
+                                                  "gone": str(live / "gone.md")}})
+        (snap / "artifacts").mkdir(exist_ok=True)
+        (snap / "artifacts" / "result-plan.md").write_text("the real plan")
+        (snap / "artifacts" / "plan-plan.md").write_text("the real plan")
+        write_json(core.session_dir(root) / "session.json", {"root": root, "members": {root: {}}})
+        a = {x["id"]: x for x in tree.build_tree(root, launches_dir=self.launches)}[hid]
+        self.assertEqual(a["done_status"], "approved")
+        self.assertEqual(a["result_excerpt"], "the real plan")
+        self.assertEqual(a["result_path"], str(snap / "artifacts" / "result-plan.md"))
+        arts = {x["name"]: (x["path"], x["saved"]) for x in a["artifacts"]}
+        self.assertEqual(arts["plan"], (str(snap / "artifacts" / "plan-plan.md"), True))
+        self.assertEqual(arts["notes"], (str(live / "notes.md"), False))
+        self.assertEqual(arts["gone"], (None, False))
+
+    def test_done_without_result_copy_falls_back(self):
+        root = "abababab-0000-4000-8000-000000000007"
+        hid = "verify-9z9z"
+        snap = core.session_dir(root) / "snap" / "herdr" / hid
+        write_json(snap / "meta.json", {"id": hid, "session_id": "s-verify", "parent_session_id": root})
+        (snap / "result.md").write_text("Done: status 'passed' recorded")
+        write_json(snap / "done.json", {"status": "passed", "result_file": "/nowhere/verify-1.md", "paths": {}})
+        write_json(core.session_dir(root) / "session.json", {"root": root, "members": {root: {}}})
+        a = {x["id"]: x for x in tree.build_tree(root, launches_dir=self.launches)}[hid]
+        self.assertEqual(a["done_status"], "passed")
+        self.assertEqual(a["result_excerpt"], "Done: status 'passed' recorded")
+        self.assertEqual(a["artifacts"], [{"name": "result", "path": None, "source": "/nowhere/verify-1.md",
+                                           "saved": False}])
+
+    def test_live_done_paths_validated(self):
+        root = "cdcdcdcd-0000-4000-8000-000000000008"
+        hid = "planner-live"
+        snap = core.session_dir(root) / "snap" / "herdr" / hid
+        write_json(snap / "meta.json", {"id": hid, "session_id": "s-live", "parent_session_id": root})
+        (snap / "result.md").write_text("Done: status 'approved' recorded")
+        live = HOME / "agent-session" / root
+        secret = HOME / "secret-live"
+        secret.mkdir(parents=True, exist_ok=True)
+        (secret / "id_rsa").write_text("PRIVATE KEY")
+        live.mkdir(parents=True, exist_ok=True)
+        (live / "key.md").symlink_to(secret / "id_rsa")
+        (live / "linked").symlink_to(secret)
+        (live / "big.md").write_bytes(b"b" * 6000)
+        (live / "ok.md").write_text("fine")
+        write_json(snap / "done.json", {"status": "approved", "result_file": str(live / "key.md"),
+                                        "paths": {"parent": str(live / "linked" / "id_rsa"), "rel": "ok.md",
+                                                  "big": str(live / "big.md"), "ok": str(live / "ok.md")}})
+        write_json(core.session_dir(root) / "session.json", {"root": root, "members": {root: {}}})
+        cfg = Path(core.config_path())
+        old = cfg.read_text() if cfg.exists() else None
+        self.addCleanup(lambda: cfg.write_text(old) if old is not None else cfg.unlink(missing_ok=True))
+        write_json(cfg, {"snapshot": {"max_file_mb": 0.005}})
+        a = {x["id"]: x for x in tree.build_tree(root, launches_dir=self.launches)}[hid]
+        self.assertEqual(a["result_excerpt"], "Done: status 'approved' recorded")
+        self.assertNotIn("PRIVATE KEY", json.dumps(a))
+        paths = {x["name"]: x["path"] for x in a["artifacts"]}
+        self.assertEqual(paths, {"result": None, "parent": None, "rel": None, "big": None, "ok": str(live / "ok.md")})
+
+    def test_live_result_read_is_capped(self):
+        root = "efefefef-0000-4000-8000-000000000009"
+        hid = "planner-cap"
+        snap = core.session_dir(root) / "snap" / "herdr" / hid
+        write_json(snap / "meta.json", {"id": hid, "session_id": "s-cap", "parent_session_id": root})
+        live = HOME / "agent-session" / root
+        live.mkdir(parents=True, exist_ok=True)
+        (live / "plan.md").write_text("live plan")
+        write_json(snap / "done.json", {"status": "approved", "result_file": str(live / "plan.md")})
+        write_json(core.session_dir(root) / "session.json", {"root": root, "members": {root: {}}})
+        a = {x["id"]: x for x in tree.build_tree(root, launches_dir=self.launches)}[hid]
+        self.assertEqual((a["result_excerpt"], a["result_path"]), ("live plan", str(live / "plan.md")))
+        with unittest.mock.patch.object(tree.snapshot, "read_untrusted", return_value=None) as m:
+            b = {x["id"]: x for x in tree.build_tree(root, launches_dir=self.launches)}[hid]
+        m.assert_called_once_with(str(live / "plan.md"), 5 * 1024 * 1024)
+        self.assertEqual(b["result_excerpt"], "")
+
+    def test_non_interactive_has_no_done(self):
+        a = self.agents[HERDR_ID]
+        self.assertIsNone(a["done_status"])
+        self.assertEqual(a["artifacts"], [])
 
 
 if __name__ == "__main__":

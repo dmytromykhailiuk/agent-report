@@ -74,7 +74,8 @@ All optional; the report degrades gracefully and says what is missing.
 
 - **agent-verify-loop** (`$VLOOP_CLI`): verification state, criteria, attempts, findings, QA results and retro.
 - **agent-cost** (`$AGENT_COST_CLI`): cost and time per agent and model; otherwise approximated from the transcript.
-- **herdr-agents**: sub-agent tree, roles and results of Herdr agents.
+- **herdr-agents**: sub-agent tree, roles and results of Herdr agents; for interactive agents (0.2.0+) the `done` status
+  and the files named in `done.json`, copied into the snapshot.
 
 ## Privacy
 

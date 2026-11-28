@@ -69,6 +69,12 @@ shaped this way (the constraint, bug, requirement or decision behind it). Point 
 - Every claim cites evidence ids that really support it. Prefer the most specific id (`line:` over `hunk:` over
   `file:`).
 - Agent notes (`d:N`) of kind `deviation` go into decisions and say what changed against the approved plan.
+- An interactive Herdr agent (an orchestrator such as a planner or verify agent) ends with `herdr-agent done`. Its
+  `done_status` in `facts.json` (e.g. `approved`, `fixes_needed`) is the outcome it reported, and its
+  `result_excerpt` comes from the result file it named. Its `artifacts` (`{name, path, saved}`: `result`, `plan`,
+  `verify-N`, `fix-tasks-N`, …) are the files it handed over. Read the ones with a `path` when you explain what that
+  agent decided or found; `saved: false` means only the live copy was found and it may be gone later. Cite them through
+  the agent's `ag:` ref.
 
 **Project context** (`context`): what the project is (one or two sentences) and where in it the change lives. Derive it
 from the diff, the repo's README, its manifest (`package.json`, `pyproject.toml`, `Cargo.toml`, `go.mod`, plugin

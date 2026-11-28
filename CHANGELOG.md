@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 0.1.1 — 2026-11-28
+
+- Interactive herdr-agents (0.2.0+) agents that finish with `herdr-agent done`: the snapshot now keeps `done.json` and
+  copies its `result_file` and `paths` (regular files only, `snapshot.max_file_mb` cap) into
+  `snap/herdr/<id>/artifacts/`, so they survive `herdr-agent gc --artifacts`.
+- The agent tree takes such an agent's result from its result file instead of the `done` confirmation in `result.md`,
+  and `facts.json` agents gain `done_status` and `artifacts`; the report-writer reads them.
+
 ## 0.1.0 — 2026-11-17
 
 - `/report`: turns a finished Claude Code session into one self-contained `report.html` (plus `report.md`).
