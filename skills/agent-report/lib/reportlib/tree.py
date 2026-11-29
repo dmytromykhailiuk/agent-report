@@ -27,11 +27,7 @@ def _read_text(path):
 
 
 def herdr_launches_dir():
-    env = os.environ.get("HERDR_AGENTS_STATE_DIR")
-    if env:
-        return Path(env) / "launches"
-    base = os.environ.get("XDG_STATE_HOME") or str(Path.home() / ".local" / "state")
-    return Path(base) / "herdr-agents" / "launches"
+    return snapshot.herdr_state_dir() / "launches"
 
 
 def _arg_value(args, *names):
@@ -146,6 +142,23 @@ def _read_artifact(art, max_bytes):
         return _read_text(art["path"])
     data = snapshot.read_untrusted(art["path"], max_bytes)
     return data.decode("utf-8", errors="replace") if data is not None else None
+
+
+def _apply_done(agent, done):
+    _fill(
+        agent,
+        sid=done.get("session_id") if isinstance(done.get("session_id"), str) else None,
+        role=done.get("role") if isinstance(done.get("role"), str) else None,
+        model=done.get("model") if isinstance(done.get("model"), str) else None,
+        effort=done.get("effort") if isinstance(done.get("effort"), str) else None,
+        depth=_to_int(done.get("depth")),
+        cwd=done.get("cwd") if isinstance(done.get("cwd"), str) else None,
+        ended_at=transcript.epoch_to_iso(done["at_ns"] / 1e9) if isinstance(done.get("at_ns"), int) else None,
+    )
+    if not agent.get("_parent_sid") and isinstance(done.get("parent_session_id"), str):
+        agent["_parent_sid"] = done["parent_session_id"]
+    if not agent.get("_agent_type") and isinstance(done.get("agent"), str):
+        agent["_agent_type"] = done["agent"]
 
 
 def _prompt_from_dir(d):
@@ -287,12 +300,16 @@ def build_tree(root, cost_agents=None, launches_dir=None, state_session_dir=None
     snap_herdr = snap_root / "snap" / "herdr"
     if snap_herdr.is_dir():
         for d in sorted(snap_herdr.iterdir()):
-            if d.is_dir():
-                meta = _snapshot_meta(d)
-                if meta is not None:
-                    snap_meta[meta.get("id") or d.name] = (meta, d)
+            if not d.is_dir():
+                continue
+            meta = _snapshot_meta(d)
+            if meta is not None:
+                snap_meta[meta.get("id") or d.name] = (meta, d)
+            elif isinstance(core.read_json(d / snapshot.DONE_FILE, None), dict):
+                snap_meta[d.name] = (None, d)
 
-    herdr_ids = set(launch_by_id) | set(snap_meta)
+    index = snapshot.done_index_records(root)
+    herdr_ids = set(launch_by_id) | set(snap_meta) | set(index)
     for hid in sorted(herdr_ids):
         agent = _new_agent(hid, "herdr")
         launch = launch_by_id.get(hid)
@@ -336,7 +353,10 @@ def build_tree(root, cost_agents=None, launches_dir=None, state_session_dir=None
         prompt = result = result_path = None
         dirs = (snap_dir, launch["agent_dir"] if launch else None)
         done = _done_from_dirs(dirs)
+        if done is None and hid in index:
+            done = index[hid][1]
         if done is not None:
+            _apply_done(agent, done)
             agent["done_status"] = done.get("status") if isinstance(done.get("status"), str) else None
             max_bytes = snapshot.max_file_bytes()
             agent["artifacts"] = _done_artifacts(done, snap_dir, max_bytes)

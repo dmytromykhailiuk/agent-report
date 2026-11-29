@@ -221,5 +221,140 @@ class SnapshotTest(unittest.TestCase):
         self.assertEqual(res["runs"], [])
 
 
+class DoneIndexTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.herdr = self.tmp / "herdr"
+        self.herdr.mkdir()
+        self.state = self.tmp / "state"
+        self.hstate = self.tmp / "hstate"
+        env = {
+            "AGENT_REPORT_STATE_DIR": str(self.state),
+            "VERIFY_STATE_DIR": str(self.tmp / "vstate"),
+            "HERDR_AGENT_ROOT": str(self.herdr),
+            "HERDR_AGENTS_STATE_DIR": str(self.hstate),
+            "VLOOP_CLI": str(self.tmp / "no-vloop"),
+            "CLAUDE_CONFIG_DIR": str(self.tmp / "claude"),
+            "AGENT_REPORT_CONFIG": str(self.tmp / "config.json"),
+        }
+        patcher = mock.patch.dict(os.environ, env)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        core.write_json(self.state / "sessions" / "root-1" / "session.json",
+                        {"root": "root-1", "members": {"root-1": {"sid": "root-1"}}})
+        self.snap = self.state / "sessions" / "root-1" / "snap"
+        self.sess = self.tmp / "repo" / ".agent-session" / "root-1" / "plan-x"
+        self.sess.mkdir(parents=True)
+        (self.sess / "plan.md").write_text("# Plan\nreal plan body")
+        (self.sess / "critic-1.md").write_text("critic body")
+
+    def _record(self, aid="planner-1", root="root-1", **extra):
+        doc = {"schema": 1, "agent_id": aid, "kind": "planner", "role": "planner",
+               "agent": "herdr-agents:planner-orchestrator", "status": "approved",
+               "result_file": str(self.sess / "plan.md"), "paths": {"critic": str(self.sess / "critic-1.md")},
+               "at_ns": 1764370000000000000, "session_id": "child-1", "parent_session_id": "root-1",
+               "root_session_id": root, "parent_agent_id": None, "depth": 1, "cwd": str(self.tmp / "repo"),
+               "artifacts_dir": str(self.sess), "model": "opus", "effort": "high", "herdr_socket": None,
+               "future_key": {"x": 1}}
+        doc.update(extra)
+        return core.write_json(self.hstate / "done" / root / f"{aid}.json", doc), doc
+
+    def _tree(self):
+        return {a["id"]: a for a in tree.build_tree("root-1", launches_dir=self.tmp / "no-launches")}
+
+    def test_index_record_when_agent_dir_removed(self):
+        agent = self.herdr / "planner-1"
+        core.write_json(agent / "meta.json", {"id": "planner-1", "session_id": "child-1", "role": "planner",
+                                              "parent_session_id": "root-1", "status": "working"})
+        (agent / "result.md").write_text("Done: status 'approved' recorded")
+        core.write_json(self.state / "sessions" / "root-1" / "session.json",
+                        {"root": "root-1", "members": {"root-1": {"sid": "root-1"},
+                                                       "child-1": {"sid": "child-1", "herdr": "planner-1"}}})
+        snapshot.sweep("root-1")
+        self.assertFalse((self.snap / "herdr" / "planner-1" / "done.json").exists())
+        shutil.rmtree(agent)
+        self._record()
+        snapshot.sweep("root-1")
+        h = self.snap / "herdr" / "planner-1"
+        self.assertEqual(core.read_json(h / "done.json")["status"], "approved")
+        self.assertEqual(sorted(p.name for p in (h / "artifacts").iterdir()), ["critic-critic-1.md", "result-plan.md"])
+        shutil.rmtree(self.sess)
+        a = self._tree()["planner-1"]
+        self.assertEqual(a["done_status"], "approved")
+        self.assertEqual(a["result_excerpt"], "# Plan\nreal plan body")
+        self.assertTrue(a["result_path"].endswith("artifacts/result-plan.md"))
+        self.assertEqual({x["name"]: x["saved"] for x in a["artifacts"]}, {"result": True, "critic": True})
+        self.assertEqual(a["sid"], "child-1")
+
+    def test_index_record_alone_builds_agent(self):
+        self._record()
+        snapshot.sweep("root-1")
+        a = self._tree()["planner-1"]
+        self.assertEqual((a["done_status"], a["role"], a["model"], a["effort"], a["depth"], a["sid"]),
+                         ("approved", "planner", "opus", "high", 1, "child-1"))
+        self.assertEqual(a["parent"], "main")
+        self.assertTrue(a["ended_at"].startswith("2025-11-28"))
+        self.assertEqual(a["result_excerpt"], "# Plan\nreal plan body")
+
+    def test_live_index_read_without_sweep(self):
+        self._record()
+        a = self._tree()["planner-1"]
+        self.assertEqual(a["done_status"], "approved")
+        self.assertEqual(a["result_excerpt"], "# Plan\nreal plan body")
+        self.assertEqual({x["name"]: x["saved"] for x in a["artifacts"]}, {"result": False, "critic": False})
+
+    def test_agent_dir_done_still_wins(self):
+        core.write_json(self.herdr / "planner-1" / "meta.json", {"id": "planner-1", "session_id": "child-1"})
+        core.write_json(self.herdr / "planner-1" / "done.json",
+                        {"status": "done", "result_file": str(self.sess / "critic-1.md"), "session_id": "child-1"})
+        core.write_json(self.state / "sessions" / "root-1" / "session.json",
+                        {"root": "root-1", "members": {"root-1": {"sid": "root-1"},
+                                                       "child-1": {"sid": "child-1", "herdr": "planner-1"}}})
+        self._record()
+        snapshot.sweep("root-1")
+        a = self._tree()["planner-1"]
+        self.assertEqual(a["done_status"], "done")
+        self.assertEqual(a["result_excerpt"], "critic body")
+
+    def test_index_scoped_to_root_and_safe(self):
+        self._record(aid="other-1", root="root-2")
+        self._record(aid="foreign-1", root_session_id="root-2")
+        self._record(aid="mismatch-1", agent_id="someone-else")
+        bad = self.hstate / "done" / "root-1"
+        (bad / "broken-1.json").write_text("{not json")
+        os.symlink(self.sess / "plan.md", bad / "link-1.json")
+        (bad / ".hidden.json").write_text("{}")
+        self.assertEqual(snapshot.done_index_records("root-1"), {})
+        self.assertEqual(snapshot.done_index_records("../root-1"), {})
+        self.assertEqual(set(snapshot.done_index_records("root-2")), {"other-1"})
+        snapshot.sweep("root-1")
+        self.assertFalse((self.snap / "herdr").exists())
+
+    def test_index_artifacts_use_safe_copier(self):
+        secret = self.tmp / "secret"
+        secret.mkdir()
+        (secret / "id_rsa").write_text("PRIVATE KEY")
+        os.symlink(secret / "id_rsa", self.sess / "key.md")
+        self._record(result_file=str(self.sess / "key.md"),
+                     paths={"rel": "plan.md", "plan": str(self.sess / "plan.md")})
+        snapshot.sweep("root-1")
+        h = self.snap / "herdr" / "planner-1" / "artifacts"
+        self.assertEqual(sorted(p.name for p in h.iterdir()), ["plan-plan.md"])
+        for f in self.snap.rglob("*"):
+            if f.is_file():
+                self.assertNotIn(b"PRIVATE KEY", f.read_bytes(), f)
+
+    def test_state_dir_resolution(self):
+        with mock.patch.dict(os.environ, {"HERDR_AGENTS_STATE_DIR": "~/hs"}):
+            self.assertEqual(snapshot.herdr_state_dir(), Path.home() / "hs")
+        env = {k: v for k, v in os.environ.items() if k != "HERDR_AGENTS_STATE_DIR"}
+        with mock.patch.dict(os.environ, dict(env, XDG_STATE_HOME="/x/state"), clear=True):
+            self.assertEqual(snapshot.herdr_state_dir(), Path("/x/state/herdr-agents"))
+        env.pop("XDG_STATE_HOME", None)
+        with mock.patch.dict(os.environ, env, clear=True):
+            self.assertEqual(snapshot.herdr_state_dir(), Path.home() / ".local" / "state" / "herdr-agents")
+
+
 if __name__ == "__main__":
     unittest.main()

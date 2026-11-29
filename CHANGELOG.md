@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+## 0.1.2 — 2026-11-29
+
+- Reads the durable done records of herdr-agents 0.2.1+ (`<state_dir>/done/<root_session_id>/<agent_id>.json`,
+  `state_dir` = `$HERDR_AGENTS_STATE_DIR` or `${XDG_STATE_HOME:-~/.local/state}/herdr-agents`). The snapshot used to miss
+  `done.json` because `herdr-agent done` runs after the last snapshot and closing the agent removes its directory; now the
+  sweep copies the index record (and its `result_file`/`paths` through the same safe copier) for every agent of the
+  report's root session, so the report shows the real result and `done_status`. Records only in the agent directory
+  (older herdr-agents) still work.
+- The agent tree also builds an agent from a done record alone (no snapshotted `meta.json`) and fills its session,
+  role, model, parent and end time from the record.
+
 ## 0.1.1 — 2026-11-28
 
 - Interactive herdr-agents (0.2.0+) agents that finish with `herdr-agent done`: the snapshot now keeps `done.json` and

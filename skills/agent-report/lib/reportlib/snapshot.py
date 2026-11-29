@@ -25,6 +25,9 @@ HERDR_FILES = ("meta.json", "prompt.md", "result.md", "result.json", "done.json"
 DONE_FILE = "done.json"
 ARTIFACTS_DIR = "artifacts"
 RESULT_KEY = "result"
+DONE_INDEX = "done"
+RECORD_ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}\Z")
+RECORD_MAX_BYTES = 256 * 1024
 STATUS_BUDGET_S = 8.0
 
 
@@ -42,6 +45,40 @@ def herdr_agents_dir() -> Path:
     if env:
         return Path(env).expanduser()
     return Path(os.environ.get("TMPDIR") or tempfile.gettempdir()) / "herdr-agents"
+
+
+def herdr_state_dir() -> Path:
+    env = os.environ.get("HERDR_AGENTS_STATE_DIR")
+    if env:
+        return Path(env).expanduser()
+    xdg = os.environ.get("XDG_STATE_HOME")
+    return (Path(xdg) if xdg else Path.home() / ".local" / "state") / "herdr-agents"
+
+
+def done_index_records(root):
+    if not isinstance(root, str) or not RECORD_ID_RE.match(root):
+        return {}
+    base = herdr_state_dir() / DONE_INDEX / root
+    try:
+        entries = sorted(base.iterdir())
+    except OSError:
+        return {}
+    out = {}
+    for f in entries:
+        aid = f.name[:-5] if f.name.endswith(".json") else None
+        if not aid or not RECORD_ID_RE.match(aid):
+            continue
+        data = read_untrusted(str(f), RECORD_MAX_BYTES)
+        try:
+            doc = json.loads(data) if data is not None else None
+        except ValueError:
+            continue
+        if not isinstance(doc, dict) or doc.get("agent_id") != aid:
+            continue
+        if doc.get("root_session_id") not in (None, root):
+            continue
+        out[aid] = (f, doc)
+    return out
 
 
 def snap_dir(root) -> Path:
@@ -334,10 +371,9 @@ def read_untrusted(path, max_bytes):
     return data if len(data) <= max_bytes else None
 
 
-def _copy_done_artifacts(copier, d):
-    doc = core.read_json(d / DONE_FILE, None)
+def _copy_done_artifacts(copier, name, doc):
     for art in done_artifacts(doc):
-        copier.copy_untrusted(art["source"], f"herdr/{d.name}/{art['rel']}")
+        copier.copy_untrusted(art["source"], f"herdr/{name}/{art['rel']}")
 
 
 def sweep(root, sid=None):
@@ -357,10 +393,19 @@ def sweep(root, sid=None):
         runs |= _referenced_runs(statuses)
     runs |= _runs_for_sessions(set(sids))
     runs = {run for run in sorted(runs) if _copy_run(copier, run)}
+    with_done = set()
     for d in _herdr_dirs(members):
         for name in HERDR_FILES:
             copier.copy(d / name, f"herdr/{d.name}/{name}")
-        _copy_done_artifacts(copier, d)
+        doc = core.read_json(d / DONE_FILE, None)
+        if isinstance(doc, dict):
+            with_done.add(d.name)
+        _copy_done_artifacts(copier, d.name, doc)
+    for aid, (path, doc) in done_index_records(root).items():
+        if aid in with_done:
+            continue
+        copier.copy_untrusted(str(path), f"herdr/{aid}/{DONE_FILE}")
+        _copy_done_artifacts(copier, aid, doc)
     copier.save()
     return {"runs": sorted(runs), "copied": copier.copied, "skipped": len(copier.skipped)}
 

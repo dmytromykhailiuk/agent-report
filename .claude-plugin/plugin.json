@@ -1,6 +1,6 @@
 {
   "name": "agent-report",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Implementation report for Claude Code sessions: task, decisions, every changed file explained as a PR review, verification, risks, time and cost, as one offline HTML page.",
   "author": {
     "name": "dmytromykhailiuk"

@@ -21,7 +21,7 @@ class VersionTest(unittest.TestCase):
         self.assertTrue(os.path.isabs(data["skill_dir"]))
 
     def test_constants(self):
-        self.assertEqual((NAME, VERSION, CONTRACT), ("agent-report", "0.1.1", 1))
+        self.assertEqual((NAME, VERSION, CONTRACT), ("agent-report", "0.1.2", 1))
 
     def test_hook_always_exits_zero(self):
         self.assertEqual(run_cli("hook", "session-start").returncode, 0)

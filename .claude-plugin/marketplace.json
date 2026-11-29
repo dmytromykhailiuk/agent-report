@@ -11,7 +11,7 @@
       "name": "agent-report",
       "source": "./",
       "description": "Implementation report: a self-contained HTML page that explains a finished session to an engineer who does not know the project, as a PR review with per-hunk comments.",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "category": "productivity",
       "keywords": ["report", "review", "diff", "decisions", "documentation"]
     }
