@@ -300,8 +300,8 @@ def _clean_env() -> dict:
     return env
 
 
-def _git(root, *args, env=None, input_bytes: bytes | None = None, timeout: float = 120):
-    cmd = ["git", "--literal-pathspecs", "-c", "core.quotePath=false", "-C", str(root), *args]
+def _git(root, *args, env=None, input_bytes: bytes | None = None, timeout: float = 120, literal: bool = True):
+    cmd = ["git", *(["--literal-pathspecs"] if literal else []), "-c", "core.quotePath=false", "-C", str(root), *args]
     try:
         p = subprocess.run(cmd, input=input_bytes, capture_output=True, env=env or _clean_env(), timeout=timeout)
     except (OSError, subprocess.SubprocessError) as e:
@@ -351,7 +351,8 @@ def _rel(root: str, p: str) -> str | None:
     return p
 
 
-def _git_strategy(info: dict, base: str, paths: list[str], tmp: Path, object_dirs) -> tuple[str | None, str]:
+def _git_strategy(info: dict, base: str, paths: list[str], tmp: Path, object_dirs,
+                  ignored_out: list[str] | None = None) -> tuple[str | None, str]:
     root = info["root"]
     objects = tmp / "objects"
     objects.mkdir(parents=True, exist_ok=True)
@@ -371,6 +372,16 @@ def _git_strategy(info: dict, base: str, paths: list[str], tmp: Path, object_dir
         in_base = set(so.split("\0")) if rc == 0 else set()
         keep = [p for p in paths if p in in_base or os.path.lexists(os.path.join(root, p))
                 or any(b.startswith(p.rstrip("/") + "/") for b in in_base)]
+        if keep:
+            rc, so, err = _git(root, "check-ignore", "-z", "--stdin", env=env,
+                               input_bytes=("\0".join(keep) + "\0").encode("utf-8"), timeout=60,
+                               literal=False)
+            if rc not in (0, 1):
+                return None, f"check-ignore failed: {err.strip()[:200]}"
+            ignored = set(x for x in so.split("\0") if x) if rc == 0 else set()
+            if ignored_out is not None:
+                ignored_out.extend(p for p in keep if p in ignored)
+            keep = [p for p in keep if p not in ignored]
         if keep:
             data = ("\0".join(keep) + "\0").encode("utf-8")
             rc, _, err = _git(root, "add", "-A", "--pathspec-from-file=-", "--pathspec-file-nul", env=env,
@@ -510,6 +521,7 @@ def build_repo_diff(repo_root, base_tree, touched_paths, out_dir, fallback_patch
 
     files: list[dict] = []
     source = None
+    ignored_paths: list[str] = []
     if info and base_tree:
         paths = None if touched_paths is None else [p for p in (_rel(root, t) for t in touched_paths) if p]
         if paths is not None:
@@ -529,11 +541,23 @@ def build_repo_diff(repo_root, base_tree, touched_paths, out_dir, fallback_patch
         tmp = out_dir / f".diff-tmp-{rk}"
         shutil.rmtree(tmp, ignore_errors=True)
         try:
-            text, err = _git_strategy(info, base_tree, paths, tmp, objs)
+            text, err = _git_strategy(info, base_tree, paths, tmp, objs, ignored_paths)
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
         if text is not None:
             files, source = parse_patch(text), "git"
+            have = {f["path"] for f in files}
+            missing = [p for p in dict.fromkeys(ignored_paths) if p not in have]
+            if missing:
+                replayed = {f["path"]: f for f in _transcript_files(root, transcript_edits)}
+                for p in missing:
+                    f = replayed.get(p)
+                    if f is not None:
+                        f["_src"] = "transcript"
+                    else:
+                        f = {"path": p, "old_path": None, "status": "ignored", "binary": False, "mode": False,
+                             "hunks": [], "added": 0, "removed": 0, "raw": "", "_src": "ignored"}
+                    files.append(f)
         else:
             warnings.append(f"git diff unavailable ({err}); using fallback")
     if source is None and parsed_fallback:

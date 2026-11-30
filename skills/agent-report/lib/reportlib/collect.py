@@ -639,7 +639,8 @@ class Builder:
             "schema": 1, "generated": core.now_iso(), "root_session": self.ctx["root"],
             "title": self.title(prompts), "task_type": self.verdict["task_type"], "language": self.language,
             "period": self.period(agents), "prompts": prompts, "questions": questions, "plans": plans,
-            "notes": notes_, "agents": agents, "repos": repos, "verification": verification, "cost": cost,
+            "notes": notes_, "agents": agents, "repos": repos, "tool_state": list(self.verdict.get("tool_state") or []),
+            "verification": verification, "cost": cost,
             "timeline": self.timeline, "final_answer": (self.root_parsed.get("last_assistant") or {}).get("text") or "",
             "warnings": list(dict.fromkeys(self.warnings)),
         }

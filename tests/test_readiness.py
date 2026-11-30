@@ -218,6 +218,92 @@ class ReadinessMatrix(Scenario):
         self.assertFalse(vs["git"])
         self.assertEqual(vs["badge"], "not-verified")
 
+    def _tool_state_session(self, with_tool_paths):
+        root = self.repo(files={"a.py": "a\n"})
+        (root / "a.py").write_text("b\n")
+        plain = self.tmp / "plain"
+        plain.mkdir()
+        vstate = self.tmp / "vstate" / "runs" / "r1"
+        herdr = self.tmp / "herdr-state" / "done"
+        tool_files = [vstate / "attempt-1" / "x.json", vstate / "qa-logs" / "qa.log", herdr / "rec.json"]
+        for f in tool_files:
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text("{}\n")
+        t = self.transcript(root).user("Change a to b")
+        t.edit(root / "a.py")
+        t.write(plain / "notes.md", "x\n")
+        if with_tool_paths:
+            for f in tool_files:
+                t.write(f, "{}\n")
+        t.say("Changed a.py.").save()
+        self.vloop(self.sid, {"k1": self.rs(root, status="passed", last_result="pass")})
+        return root, plain, tool_files
+
+    def test_tool_state_paths_are_not_repos(self):
+        _, _, tool_files = self._tool_state_session(True)
+        v = self.check()
+        plain_rk = self.tmp.name
+        self.assertEqual(sorted(v["repos"]), sorted(["boom", plain_rk]))
+        self.assertTrue(v["repos"]["boom"]["git"])
+        self.assertEqual(v["repos"]["boom"]["badge"], "passed")
+        self.assertFalse(v["repos"][plain_rk]["git"])
+        self.assertEqual(v["repos"][plain_rk]["badge"], "not-verified")
+        vdir = os.path.realpath(self.tmp / "vstate")
+        hdir = os.path.realpath(self.tmp / "herdr-state")
+        self.assertEqual(v["tool_state"], [
+            {"tool": "agent-verify-loop", "dir": vdir,
+             "paths": sorted(os.path.realpath(f) for f in tool_files[:2])},
+            {"tool": "herdr-agents", "dir": hdir, "paths": [os.path.realpath(tool_files[2])]},
+        ])
+        self.assertIn(f"2 edited file(s) are in the agent-verify-loop state dir {vdir}; they are listed under "
+                      f"tool_state, not as repos.", v["warnings"])
+        self.assertIn(f"1 edited file(s) are in the herdr-agents state dir {hdir}; they are listed under "
+                      f"tool_state, not as repos.", v["warnings"])
+        env = {k: os.environ[k] for k in ("VLOOP_CLI", "AGENT_COST_CLI", "FAKE_FIXTURES_DIR", "VERIFY_STATE_DIR",
+                                          "HERDR_AGENT_ROOT", "HERDR_AGENTS_STATE_DIR")}
+        env["CLAUDE_CODE_SESSION_ID"] = self.sid
+        out = json.loads(run_cli("status", "--json", env=env).stdout)
+        self.assertEqual(sorted(out["repos"]), sorted(["boom", plain_rk]))
+        self.assertEqual(out["tool_state"], v["tool_state"])
+
+    def test_tool_state_keeps_blockers(self):
+        self._tool_state_session(True)
+        with_tools = self.check()
+        shutil.rmtree(self.tmp / "boom")
+        shutil.rmtree(self.tmp / "plain")
+        self._tool_state_session(False)
+        without = self.check()
+        self.assertEqual(without["tool_state"], [])
+        self.assertEqual((with_tools["ready"], with_tools["blockers"]), (without["ready"], without["blockers"]))
+        self.assertEqual(with_tools["repos"], without["repos"])
+
+    def test_tool_state_via_symlink(self):
+        real = self.tmp / "vstate"
+        real.mkdir()
+        link = self.tmp / "vlink"
+        link.symlink_to(real)
+        os.environ["VERIFY_STATE_DIR"] = str(link)
+        t = self.transcript().user("x")
+        t.write(real / "runs" / "r1" / "attempt-2" / "y.json", "{}\n")
+        t.say(LONG_ANSWER).save()
+        v = self.check()
+        self.assertEqual(v["repos"], {})
+        [item] = v["tool_state"]
+        self.assertEqual(item["tool"], "agent-verify-loop")
+        self.assertEqual(item["dir"], os.path.realpath(real))
+
+    def test_tool_state_dirs_resolution(self):
+        with mock.patch.dict(os.environ, {"XDG_DATA_HOME": str(self.tmp / "data"), "TMPDIR": str(self.tmp / "t")}):
+            for var in ("HERDR_AGENTS_DATA_DIR", "HERDR_AGENT_ROOT"):
+                os.environ.pop(var, None)
+            dirs = readiness._tool_state_dirs()
+        real = os.path.realpath
+        self.assertIn(("agent-verify-loop", real(self.tmp / "vstate")), dirs)
+        self.assertIn(("agent-report", real(core.state_dir())), dirs)
+        self.assertIn(("herdr-agents", real(self.tmp / "herdr-state")), dirs)
+        self.assertIn(("herdr-agents", real(self.tmp / "data" / "herdr-agents")), dirs)
+        self.assertIn(("herdr-agents", real(self.tmp / "t" / "herdr-agents")), dirs)
+
     def test_running_sub_agent_blocks(self):
         root = self.code_session(status="passed", last_result="pass")
         child = f"child-{uuid.uuid4().hex[:6]}"
@@ -233,6 +319,12 @@ class ReadinessMatrix(Scenario):
         os.environ.pop("CLAUDE_CODE_SESSION_ID")
         self.members[child]["ended_at"] = core.now_iso()
         self.assertTrue(self.check()["ready"])
+
+    def test_explicit_session_wins_over_herdr_root_env(self):
+        os.environ["HERDR_ROOT_SESSION_ID"] = "env-root-y"
+        os.environ["CLAUDE_CODE_SESSION_ID"] = "child-tab"
+        self.assertEqual(readiness.resolve_root("explicit-x"), "explicit-x")
+        self.assertEqual(readiness.resolve_root(None), "env-root-y")
 
     def test_plan_approved_not_implemented(self):
         t = self.transcript().user("Plan a cache layer")

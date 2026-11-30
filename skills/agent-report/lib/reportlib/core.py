@@ -84,11 +84,13 @@ def session_id(explicit=None):
     return explicit or os.environ.get("CLAUDE_CODE_SESSION_ID") or os.environ.get("CLAUDE_SESSION_ID") or None
 
 
-def root_session_id(sid=None):
+def root_session_id(sid=None, explicit=False):
+    pinned = bool(explicit and sid)
     sid = session_id(sid)
-    env_root = os.environ.get("HERDR_ROOT_SESSION_ID")
-    if env_root:
-        return env_root
+    if not pinned:
+        env_root = os.environ.get("HERDR_ROOT_SESSION_ID")
+        if env_root:
+            return env_root
     if not sid:
         return None
     base = sessions_dir()

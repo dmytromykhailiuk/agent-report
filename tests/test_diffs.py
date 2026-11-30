@@ -113,6 +113,45 @@ class GitStrategyTest(RepoCase):
         res = diffs.build_repo_diff(self.repo, self.base, ["keep.py", "never/existed.py"], self.out)
         self.assertEqual([f["path"] for f in res["files"]], ["keep.py"])
 
+    def ignore_session_dir(self):
+        with open(self.repo / ".git" / "info" / "exclude", "a") as fh:
+            fh.write(".agent-session/\n")
+        (self.repo / ".agent-session" / "x").mkdir(parents=True)
+        (self.repo / ".agent-session" / "x" / "plan.md").write_text("# plan\nstep\n")
+        (self.repo / "keep.py").write_text("x = 7\n")
+
+    def test_ignored_path_does_not_break_git_strategy(self):
+        self.ignore_session_dir()
+        touched = ["keep.py", ".agent-session/x/plan.md"]
+        res = diffs.build_repo_diff(self.repo, self.base, touched, self.out)
+        self.assertEqual(res["diff_source"], "git")
+        self.assertFalse([w for w in res["warnings"] if "git diff unavailable" in w])
+        f = self.by_path(res)
+        self.assertEqual(f["keep.py"]["diff_source"], "git")
+        self.assertEqual(f["keep.py"]["added"], 1)
+        self.assertIn(".agent-session/x/plan.md", f)
+        self.assertEqual(f[".agent-session/x/plan.md"]["status"], "ignored")
+        self.assertEqual(f[".agent-session/x/plan.md"]["hunks"], [])
+
+    def test_ignored_path_uses_transcript_hunks(self):
+        self.ignore_session_dir()
+        plan = str(self.repo / ".agent-session" / "x" / "plan.md")
+        edits = [{"file_path": plan, "type": "create", "content": "# plan\nstep\n"}]
+        res = diffs.build_repo_diff(self.repo, self.base, ["keep.py", plan], self.out, transcript_edits=edits)
+        self.assertEqual(res["diff_source"], "git")
+        self.assertFalse(res["warnings"])
+        f = self.by_path(res)[".agent-session/x/plan.md"]
+        self.assertEqual(f["diff_source"], "transcript")
+        self.assertEqual(f["added"], 2)
+        self.assertEqual(self.by_path(res)["keep.py"]["diff_source"], "git")
+
+    def test_only_ignored_paths(self):
+        self.ignore_session_dir()
+        res = diffs.build_repo_diff(self.repo, self.base, [".agent-session/x/plan.md"], self.out)
+        self.assertEqual(res["diff_source"], "git")
+        self.assertEqual([f["status"] for f in res["files"]], ["ignored"])
+        self.assertFalse(res["warnings"])
+
     def test_numstat_paths_flags_and_signals(self):
         (self.repo / "keep.py").write_text("x = 9\n")
         (self.repo / "src" / "a.py").write_text("def a():\n    return 3\n")

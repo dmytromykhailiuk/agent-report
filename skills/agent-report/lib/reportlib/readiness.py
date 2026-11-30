@@ -118,6 +118,46 @@ def _under(path, root):
     return path == root or path.startswith(root.rstrip(os.sep) + os.sep)
 
 
+def _env_dir(var, fallback_var, fallback, name):
+    env = os.environ.get(var)
+    if env:
+        return os.path.expanduser(env)
+    return os.path.join(os.environ.get(fallback_var) or fallback, name)
+
+
+def _tool_state_dirs():
+    home = str(Path.home())
+    candidates = [
+        ("agent-verify-loop", lambda: str(snapshot.vloop_state_dir())),
+        ("agent-report", lambda: str(core.state_dir())),
+        ("herdr-agents", lambda: _env_dir("HERDR_AGENTS_STATE_DIR", "XDG_STATE_HOME",
+                                          os.path.join(home, ".local", "state"), "herdr-agents")),
+        ("herdr-agents", lambda: _env_dir("HERDR_AGENTS_DATA_DIR", "XDG_DATA_HOME",
+                                          os.path.join(home, ".local", "share"), "herdr-agents")),
+        ("herdr-agents", lambda: _env_dir("HERDR_AGENT_ROOT", "TMPDIR", "/tmp", "herdr-agents")),
+    ]
+    out = []
+    for tool, resolve in candidates:
+        try:
+            d = resolve()
+        except (OSError, RuntimeError, KeyError):
+            continue
+        if not d:
+            continue
+        real = os.path.realpath(os.path.abspath(d))
+        if (tool, real) not in out:
+            out.append((tool, real))
+    return out
+
+
+def _tool_dir_of(real_path, dirs):
+    best = None
+    for tool, d in dirs:
+        if _under(real_path, d) and (best is None or len(d) > len(best[1])):
+            best = (tool, d)
+    return best
+
+
 def gather(root, *, now=None, vloop_cli=None, cost_cli=None, probe=True):
     now = time.time() if now is None else now
     members = _members(root)
@@ -169,7 +209,7 @@ def gather(root, *, now=None, vloop_cli=None, cost_cli=None, probe=True):
             ctx["warnings"].append("verify-loop is not installed; changes are reported as not verified.")
     if probe and not ctx["cost_cli"]:
         ctx["warnings"].append("agent-cost is not installed; cost is approximated from the transcript.")
-    ctx["repos"] = _collect_repos(ctx)
+    ctx["repos"], ctx["tool_state"] = _collect_repos(ctx)
     _check_runs_present(ctx)
     return ctx
 
@@ -203,6 +243,8 @@ def all_bash_edits(ctx):
 def _collect_repos(ctx):
     roots = _GitRoots()
     by_root = {}
+    tool_dirs = _tool_state_dirs()
+    tool_paths = {}
 
     def entry(root_path, git):
         real = os.path.realpath(root_path)
@@ -248,6 +290,9 @@ def _collect_repos(ctx):
             rec = entry(groot, True)
         elif _scratch_path(os.path.realpath(p)):
             continue
+        elif (hit := _tool_dir_of(os.path.realpath(p), tool_dirs)) is not None:
+            tool_paths.setdefault(hit, set()).add(os.path.realpath(p))
+            continue
         else:
             base = cwd if cwd and _under(p, os.path.normpath(cwd)) else os.path.dirname(p)
             rec = entry(base, False)
@@ -270,7 +315,9 @@ def _collect_repos(ctx):
             continue
         rec["rk"] = diffs.repo_key(real, taken)
         out.append(rec)
-    return out
+    tool_state = [{"tool": tool, "dir": d, "paths": sorted(paths)}
+                  for (tool, d), paths in sorted(tool_paths.items())]
+    return out, tool_state
 
 
 def _run_known(root, run):
@@ -427,6 +474,10 @@ def evaluate(ctx, task_type=None):
         if vs.get("accepted"):
             warnings.append(f"Repo {rec['slug']}: verification was accepted with open findings.")
         repos[rec["rk"]] = vs
+    tool_state = sorted((dict(t) for t in ctx.get("tool_state") or []), key=lambda t: (t["tool"], t["dir"]))
+    for t in tool_state:
+        warnings.append(f"{len(t['paths'])} edited file(s) are in the {t['tool']} state dir {t['dir']}; "
+                        f"they are listed under tool_state, not as repos.")
     detected = detect_task_type(ctx)
     ttype = task_type or detected
     final = (ctx["parsed"].get(ctx["root"]) or {}).get("last_assistant") or {}
@@ -450,7 +501,8 @@ def evaluate(ctx, task_type=None):
         if not asking and int(final.get("length") or 0) < FINAL_ANSWER_MIN:
             blockers.append("Nothing to report yet: no changes, no plan and no final answer "
                             f"(at least {FINAL_ANSWER_MIN} characters).")
-    return {"ready": not blockers, "task_type": ttype, "blockers": blockers, "warnings": warnings, "repos": repos}
+    return {"ready": not blockers, "task_type": ttype, "blockers": blockers, "warnings": warnings, "repos": repos,
+            "tool_state": tool_state}
 
 
 def check(root, *, now=None, task_type=None):
@@ -472,7 +524,7 @@ def format_plain(verdict):
 
 def resolve_root(explicit=None):
     if explicit:
-        return core.root_session_id(explicit) or explicit
+        return core.root_session_id(explicit, explicit=True) or explicit
     return core.root_session_id(core.session_id())
 
 

@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## 0.1.3 — 2026-11-30
+
+- Edits under tool state dirs (agent-report, agent-verify-loop, herdr-agents) no longer show up as fake non-git repos:
+  `status --json` and `facts.json` list them in a new top-level `tool_state` list, with one warning per item.
+- `--session <id>` now wins over `HERDR_ROOT_SESSION_ID`: the id's root is resolved through the recorded session members
+  and falls back to the id itself. Without `--session` a child tab still resolves to its root from the environment.
+- Git-ignored paths are split off with `git check-ignore`: their changes come from transcript hunks
+  (`diff_source: "transcript"`) or appear as `status: "ignored"` entries, so `collect` no longer warns
+  "git diff unavailable" for them.
+
 ## 0.1.2 — 2026-11-29
 
 - Reads the durable done records of herdr-agents 0.2.1+ (`<state_dir>/done/<root_session_id>/<agent_id>.json`,
