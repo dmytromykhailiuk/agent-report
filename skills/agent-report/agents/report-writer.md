@@ -1,6 +1,6 @@
 ---
 name: report-writer
-description: Writes the narrative of an agent-report implementation report (what was asked, who decided what and why, every changed file explained like a PR review, verification, result, risks, retro) for an engineer who does not know the project. Reads facts.json, evidence.json, the patches and the code around the changes, and writes only through `agent-report put`. Read-only on the repos. Dispatched by the `agent-report` skill with a task file.
+description: Writes the narrative of an agent-report implementation report (what was asked, who decided what and why, every changed file explained like a PR review, verification, result, risks, retro) for an engineer who does not know the project. Reads facts.json, evidence.json, the patches and the code around the changes, and writes only through `agent-report put`. Read-only on the repos. Dispatched with a task file by the report-orchestrator agent (inside Herdr) or by the `agent-report` skill (elsewhere).
 tools: Read, Grep, Glob, Bash
 model: opus
 effort: medium

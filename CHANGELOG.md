@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+## 0.1.4 — 2026-11-30
+
+- New agent `agent-report:report-orchestrator`: inside Herdr it runs prepare, every report-writer, validate and render in
+  its own tab instead of the main session.
+- Inside Herdr `/report` in the main session now runs only `collect` and starts that one agent
+  (`herdr-agent run --delegate --interactive`), keeping writer output out of the main context.
+- Result contract: the agent writes `$HERDR_ARTIFACTS_DIR/report-result.md` with two lines (`report: <path of report.html>`
+  or `report: none`, and `status: complete|incomplete — …|failed — …`) and finishes with `done --status done`; main
+  relays only the path and the status.
+- Outside Herdr nothing changes: the session dispatches the writers itself.
+
 ## 0.1.3 — 2026-11-30
 
 - Edits under tool state dirs (agent-report, agent-verify-loop, herdr-agents) no longer show up as fake non-git repos:

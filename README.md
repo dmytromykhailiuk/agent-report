@@ -37,10 +37,14 @@ Local checkout (development): `/plugin marketplace add /path/to/agent-report`.
    events, and snapshot touched files and verify-loop runs on Stop / SessionEnd. They never block and always exit 0.
 2. **collect** reads the transcript, the snapshots, git diffs (or transcript edits outside git), verify-loop state and
    cost, and writes `facts.json` and `evidence.json`; every observable fact gets an evidence id.
-3. **prepare** writes task files for the `report-writer` agent; large changes are split into batches of files.
-4. **report-writer** stores each narrative section with `put`; `put` and `validate` reject refs that are not evidence ids,
-   uncovered hunks, unsupported "met" criteria and user decisions without a user source.
-5. **render** embeds everything in `report.html` and writes `report.md`. After the configured number of failed rounds the
+3. Inside Herdr, `/report` in the main session runs only `collect` and starts one `report-orchestrator` agent in its own
+   tab; it does steps 4–7 and returns the path of `report.html` and a status line through `report-result.md`. Outside
+   Herdr the session runs steps 4–7 itself and launches the writers directly.
+4. **prepare** writes task files for the `report-writer` agent; large changes are split into batches of files.
+5. **report-writer** stores each narrative section with `put`.
+6. **validate** rejects refs that are not evidence ids, uncovered hunks, unsupported "met" criteria and user decisions
+   without a user source.
+7. **render** embeds everything in `report.html` and writes `report.md`. After the configured number of failed rounds the
    valid parts are rendered with an "Explanation incomplete" banner.
 
 ## Data and retention

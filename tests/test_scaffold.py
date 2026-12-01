@@ -21,7 +21,7 @@ class VersionTest(unittest.TestCase):
         self.assertTrue(os.path.isabs(data["skill_dir"]))
 
     def test_constants(self):
-        self.assertEqual((NAME, VERSION, CONTRACT), ("agent-report", "0.1.3", 1))
+        self.assertEqual((NAME, VERSION, CONTRACT), ("agent-report", "0.1.4", 1))
 
     def test_hook_always_exits_zero(self):
         self.assertEqual(run_cli("hook", "session-start").returncode, 0)
@@ -155,6 +155,30 @@ class AgentSyncTest(unittest.TestCase):
 
         r = subprocess.run([sys.executable, str(helpers.REPO / "scripts" / "sync_agents.py"), "--check"], capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stdout)
+
+
+class AgentFilesTest(unittest.TestCase):
+    AGENT = helpers.REPO / "skills" / "agent-report" / "agents" / "report-orchestrator.md"
+    SKILL = helpers.REPO / "skills" / "agent-report" / "SKILL.md"
+
+    def test_orchestrator_frontmatter(self):
+        self.assertTrue(self.AGENT.is_file())
+        head = self.AGENT.read_text().split("---")[1]
+        fields = dict(line.split(":", 1) for line in head.strip().splitlines() if ":" in line)
+        self.assertEqual(fields["name"].strip(), "report-orchestrator")
+        tools = [t.strip() for t in fields["tools"].split(",")]
+        for tool in ("Read", "Write", "Bash", "AskUserQuestion"):
+            self.assertIn(tool, tools)
+
+    def test_skill_dispatches_orchestrator(self):
+        text = self.SKILL.read_text()
+        for needle in ("agent-report:report-orchestrator", "--delegate", "--interactive"):
+            self.assertIn(needle, text)
+
+    def test_orchestrator_result_contract(self):
+        text = self.AGENT.read_text()
+        self.assertIn("report-result.md", text)
+        self.assertIn("done --status done", text)
 
 
 if __name__ == "__main__":
