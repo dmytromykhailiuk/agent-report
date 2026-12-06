@@ -29,6 +29,7 @@ Local checkout (development): `/plugin marketplace add /path/to/agent-report`.
 - Notes: while working, record what the transcript cannot show: `agent-report note decision "Use an f-string" --why
   "simplest" --alt "str.format" --files src/app.py`. Kinds: `decision`, `user-decision`, `assumption`, `risk`,
   `followup`, `deviation`. `agent-report notes` lists them. They appear in the report as `d:N` evidence.
+- Worktrees: a repo that is a linked git worktree (e.g. created by agent-worktree) is labelled `<main basename> (worktree <dir>)`.
 - Other commands: `agent-report list`, `agent-report open [report]`, `agent-report gc [--dry-run]`.
 
 ## How it works

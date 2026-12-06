@@ -1,3 +1,3 @@
 NAME = "agent-report"
-VERSION = "0.1.4"
+VERSION = "0.1.5"
 CONTRACT = 1

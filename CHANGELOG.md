@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.1.5 — 2026-12-06
+
+- A repo that is a linked git worktree (for example from agent-worktree) is labelled `<main basename> (worktree <dir>)`
+  in readiness, facts and blockers. The label is applied after the verify-loop slug, using `main_root` from `vloop
+  status` when present, otherwise the first `git worktree list --porcelain` entry.
+
 ## 0.1.4 — 2026-11-30
 
 - New agent `agent-report:report-orchestrator`: inside Herdr it runs prepare, every report-writer, validate and render in

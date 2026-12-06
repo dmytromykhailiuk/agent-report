@@ -240,6 +240,29 @@ def all_bash_edits(ctx):
     return out
 
 
+def _main_root_of(path):
+    rc, so, _ = diffs._git(path, "rev-parse", "--path-format=absolute", "--show-toplevel", "--git-dir",
+                           "--git-common-dir", timeout=15)
+    lines = so.strip().splitlines() if rc == 0 else []
+    if len(lines) < 3 or not lines[0]:
+        return None
+    top, git_dir, common = (os.path.realpath(x) for x in lines[:3])
+    if git_dir == common:
+        return top
+    rc, so, _ = diffs._git(path, "worktree", "list", "--porcelain", timeout=15)
+    if rc == 0:
+        for entry in so.split("\n\n"):
+            rows = entry.strip().splitlines()
+            if not rows or "bare" in rows:
+                continue
+            if rows[0].startswith("worktree ") and rows[0][9:].strip():
+                return os.path.realpath(rows[0][9:].strip())
+            break
+    if os.path.basename(common) == ".git":
+        return os.path.dirname(common)
+    return top
+
+
 def _collect_repos(ctx):
     roots = _GitRoots()
     by_root = {}
@@ -274,6 +297,8 @@ def _collect_repos(ctx):
             rec = entry(rs["root"], True)
             if rs.get("slug"):
                 rec["slug"] = rs["slug"]
+            if isinstance(rs.get("main_root"), str) and rs["main_root"]:
+                rec["main_root"] = os.path.realpath(rs["main_root"])
             rows = [r for r in ctx["pending"].get(sid) or [] if r.get("key") == key]
             rec["vloop"].append({"sid": sid, "key": key, "rs": rs, "pending": key in pend_keys,
                                  "pending_row": rows[0] if rows else None})
@@ -313,6 +338,10 @@ def _collect_repos(ctx):
         rec = by_root[real]
         if not (rec["touched"] or rec["edited"] or rec["bash"] or rec["vloop"]):
             continue
+        if rec["git"]:
+            main = rec.get("main_root") or _main_root_of(real)
+            if main and main != real:
+                rec["slug"] = f"{os.path.basename(main)} (worktree {os.path.basename(real)})"
         rec["rk"] = diffs.repo_key(real, taken)
         out.append(rec)
     tool_state = [{"tool": tool, "dir": d, "paths": sorted(paths)}
