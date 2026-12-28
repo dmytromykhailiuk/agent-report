@@ -1,0 +1,3133 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>agent-report — documentation</title>
+    <meta
+      name="description"
+      content="Implementation report for Claude Code sessions: task, decisions with reasons, every changed file explained like a pull request review, verification, risks, time and cost, as one offline HTML page."
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23ff5e00'/%3E%3Cpath d='M9.5 7.5h9l4 4v13h-13zM13 15h6M13 19.5h6' stroke='%23fff' stroke-width='2.4' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"
+    />
+    <style>
+      /* ── tokens ──────────────────────────────────────────────────────── */
+      :root {
+        --ground: #f7f9ff;
+        --surface: #ffffff;
+        --surface-2: #eef1f8;
+        --code-bg: #f7f9ff;
+        --ink: #242424;
+        --ink-2: #363739;
+        --muted: #4a4b4d;
+        --line: #d9dbe0;
+        --line-2: #e6e9f1;
+        --accent: #c23a00;
+        --accent-2: #9c2f00;
+        --accent-soft: #f8edeb;
+        --wire: #3f5c78;
+        --warn: #7a6428;
+        --warn-soft: #f8f4e8;
+        --warn-line: #fae4a2;
+        --danger: #ab2131;
+        --danger-soft: #f6eaf1;
+        --danger-line: #f5d3dc;
+        --scrim: #00000059;
+        --inline-ink: #3f5c78;
+        --inline-bg: #e9eef8;
+        --inline-line: #dde4f0;
+        --code-ink: #2e3440;
+        --tok-kw: #c42222;
+        --tok-str: #1b7431;
+        --tok-num: #1767b8;
+        --tok-com: #666b73;
+        --tok-fn: #7041c8;
+        --tok-type: #0b6b7d;
+        --tok-key: #994700;
+        --tok-tag: #a8286a;
+        --tok-punct: #5a5f69;
+        --shadow: 0 1px 2px rgba(0, 0, 0, 0.05),
+          0 8px 24px -12px rgba(0, 0, 0, 0.14);
+        --sans: "Inter var", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI",
+          Roboto, Oxygen, Ubuntu, Cantarell, "Helvetica Neue", sans-serif;
+        --mono: Menlo, Monaco, Consolas, "Courier New", monospace;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --ground: #111111;
+          --surface: #191919;
+          --surface-2: #242424;
+          --code-bg: #111111;
+          --ink: #eeeee5;
+          --ink-2: #cdcdc5;
+          --muted: #acaca5;
+          --line: #313131;
+          --line-2: #262626;
+          --accent: #ff7524;
+          --accent-2: #ff9a5c;
+          --accent-soft: #331c0f;
+          --wire: #c9def1;
+          --warn: #fbb451;
+          --warn-soft: #2e2712;
+          --warn-line: #4d3e13;
+          --danger: #f76e85;
+          --danger-soft: #2c1619;
+          --danger-line: #531e24;
+          --scrim: #000000a6;
+          --inline-ink: #c9def1;
+          --inline-bg: #1f1f1f;
+          --inline-line: #2a2a2a;
+          --code-ink: #e5e7eb;
+          --tok-kw: #f47481;
+          --tok-str: #5fc25c;
+          --tok-num: #6fb0fa;
+          --tok-com: #8b949e;
+          --tok-fn: #b799ee;
+          --tok-type: #5cc8d7;
+          --tok-key: #f2a65a;
+          --tok-tag: #f08bb4;
+          --tok-punct: #bbbbbb;
+          --shadow: 0 1px 2px rgba(0, 0, 0, 0.4),
+            0 8px 24px -12px rgba(0, 0, 0, 0.6);
+        }
+      }
+      :root[data-theme="dark"] {
+        --ground: #111111;
+        --surface: #191919;
+        --surface-2: #242424;
+        --code-bg: #111111;
+        --ink: #eeeee5;
+        --ink-2: #cdcdc5;
+        --muted: #acaca5;
+        --line: #313131;
+        --line-2: #262626;
+        --accent: #ff7524;
+        --accent-2: #ff9a5c;
+        --accent-soft: #331c0f;
+        --wire: #c9def1;
+        --warn: #fbb451;
+        --warn-soft: #2e2712;
+        --warn-line: #4d3e13;
+        --danger: #f76e85;
+        --danger-soft: #2c1619;
+        --danger-line: #531e24;
+        --scrim: #000000a6;
+        --inline-ink: #c9def1;
+        --inline-bg: #1f1f1f;
+        --inline-line: #2a2a2a;
+        --code-ink: #e5e7eb;
+        --tok-kw: #f47481;
+        --tok-str: #5fc25c;
+        --tok-num: #6fb0fa;
+        --tok-com: #8b949e;
+        --tok-fn: #b799ee;
+        --tok-type: #5cc8d7;
+        --tok-key: #f2a65a;
+        --tok-tag: #f08bb4;
+        --tok-punct: #bbbbbb;
+        --shadow: 0 1px 2px rgba(0, 0, 0, 0.4),
+          0 8px 24px -12px rgba(0, 0, 0, 0.6);
+      }
+      :root[data-theme="light"] {
+        --ground: #f7f9ff;
+        --surface: #ffffff;
+        --surface-2: #eef1f8;
+        --code-bg: #f7f9ff;
+        --ink: #242424;
+        --ink-2: #363739;
+        --muted: #4a4b4d;
+        --line: #d9dbe0;
+        --line-2: #e6e9f1;
+        --accent: #c23a00;
+        --accent-2: #9c2f00;
+        --accent-soft: #f8edeb;
+        --wire: #3f5c78;
+        --warn: #7a6428;
+        --warn-soft: #f8f4e8;
+        --warn-line: #fae4a2;
+        --danger: #ab2131;
+        --danger-soft: #f6eaf1;
+        --danger-line: #f5d3dc;
+        --scrim: #00000059;
+        --inline-ink: #3f5c78;
+        --inline-bg: #e9eef8;
+        --inline-line: #dde4f0;
+        --code-ink: #2e3440;
+        --tok-kw: #c42222;
+        --tok-str: #1b7431;
+        --tok-num: #1767b8;
+        --tok-com: #666b73;
+        --tok-fn: #7041c8;
+        --tok-type: #0b6b7d;
+        --tok-key: #994700;
+        --tok-tag: #a8286a;
+        --tok-punct: #5a5f69;
+        --shadow: 0 1px 2px rgba(0, 0, 0, 0.05),
+          0 8px 24px -12px rgba(0, 0, 0, 0.14);
+      }
+
+      /* ── base ────────────────────────────────────────────────────────── */
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+      html {
+        -webkit-text-size-adjust: 100%;
+        scroll-behavior: smooth;
+        scroll-padding-top: 1.5rem;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        html {
+          scroll-behavior: auto;
+        }
+        *,
+        *::before,
+        *::after {
+          animation-duration: 0.01ms !important;
+          transition-duration: 0.01ms !important;
+        }
+      }
+      body {
+        margin: 0;
+        background: var(--ground);
+        color: var(--ink);
+        font-family: var(--sans);
+        font-size: 16px;
+        line-height: 1.7;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      /* ── shell ───────────────────────────────────────────────────────── */
+      .shell {
+        display: grid;
+        grid-template-columns: 17rem minmax(0, 1fr);
+        gap: 3.5rem;
+        max-width: 78rem;
+        margin: 0 auto;
+        padding: 0 1.75rem;
+      }
+      @media (max-width: 62rem) {
+        .shell {
+          grid-template-columns: minmax(0, 1fr);
+          gap: 0;
+        }
+      }
+
+      /* ── sidebar ─────────────────────────────────────────────────────── */
+      .rail {
+        position: sticky;
+        top: 0;
+        align-self: start;
+        max-height: 100vh;
+        overflow-y: auto;
+        padding: 2.25rem 0 3rem;
+      }
+      .brand {
+        display: flex;
+        align-items: baseline;
+        gap: 0.5rem;
+        margin-bottom: 0.35rem;
+      }
+      .brand-mark {
+        font: 600 0.95rem/1 var(--mono);
+        color: var(--accent);
+        letter-spacing: -0.01em;
+      }
+      .brand-ver {
+        font: 500 0.7rem/1 var(--mono);
+        color: var(--muted);
+        padding: 0.15rem 0.35rem;
+        border: 1px solid var(--line);
+        border-radius: 0.3rem;
+      }
+      .brand-sub {
+        margin: 0 0 1.5rem;
+        font-size: 0.82rem;
+        color: var(--muted);
+        line-height: 1.5;
+      }
+      .toc-title {
+        font: 600 0.68rem/1 var(--sans);
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        color: var(--muted);
+        margin: 0 0 0.7rem;
+      }
+      nav.toc ol {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 0.05rem;
+      }
+      nav.toc > ol > li > a {
+        font-weight: 550;
+      }
+      nav.toc a {
+        display: block;
+        padding: 0.27rem 0.6rem;
+        border-left: 2px solid var(--line-2);
+        color: var(--ink-2);
+        text-decoration: none;
+        font-size: 0.855rem;
+        line-height: 1.35;
+        transition: color 0.12s, border-color 0.12s, background 0.12s;
+      }
+      nav.toc a:hover {
+        color: var(--accent);
+        background: var(--accent-soft);
+        border-left-color: var(--accent);
+      }
+      nav.toc a.is-active {
+        color: var(--accent);
+        border-left-color: var(--accent);
+        font-weight: 600;
+      }
+      nav.toc a:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: -2px;
+        border-radius: 0.2rem;
+      }
+      nav.toc ol ol a {
+        padding-left: 1.35rem;
+        font-size: 0.81rem;
+        color: var(--muted);
+      }
+      .rail-foot {
+        margin-top: 1.5rem;
+        padding-top: 1rem;
+        border-top: 1px solid var(--line);
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+      }
+      /* theme toggle: fixed at the top of the screen, icon only */
+      .theme-toggle {
+        position: fixed;
+        top: 0.9rem;
+        right: 0.9rem;
+        z-index: 20;
+        display: grid;
+        place-items: center;
+        width: 2.35rem;
+        height: 2.35rem;
+        padding: 0;
+        color: var(--ink-2);
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 50%;
+        box-shadow: var(--shadow);
+        cursor: pointer;
+        transition: color 0.12s, border-color 0.12s, background 0.12s;
+      }
+      .theme-toggle:hover {
+        color: var(--accent);
+        border-color: var(--accent);
+        background: var(--accent-soft);
+      }
+      .theme-toggle:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+      .theme-toggle .icon {
+        width: 1.15rem;
+        height: 1.15rem;
+        /* both icons share one grid cell, so swapping never shifts anything */
+        grid-area: 1 / 1;
+      }
+
+      /* Which icon shows is derived from the same signals that drive the
+         palette, so it stays correct with or without an explicit override. */
+      .icon-sun {
+        display: none;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme]) .icon-moon {
+          display: none;
+        }
+        :root:not([data-theme]) .icon-sun {
+          display: block;
+        }
+      }
+      :root[data-theme="dark"] .icon-moon {
+        display: none;
+      }
+      :root[data-theme="dark"] .icon-sun {
+        display: block;
+      }
+      :root[data-theme="light"] .icon-moon {
+        display: block;
+      }
+      :root[data-theme="light"] .icon-sun {
+        display: none;
+      }
+
+      /* ── mobile top bar: hamburger (left) + theme toggle (right) ──────── */
+      /* Hidden on desktop; the whole apparatus only appears below 62rem.    */
+      .mobile-bar {
+        display: none;
+      }
+      .nav-toggle {
+        display: grid;
+        place-items: center;
+        width: 2.35rem;
+        height: 2.35rem;
+        padding: 0;
+        color: var(--ink-2);
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 0.6rem;
+        box-shadow: var(--shadow);
+        cursor: pointer;
+        transition: color 0.12s, border-color 0.12s, background 0.12s;
+      }
+      .nav-toggle:hover {
+        color: var(--accent);
+        border-color: var(--accent);
+        background: var(--accent-soft);
+      }
+      .nav-toggle:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+      .nav-toggle .icon {
+        width: 1.3rem;
+        height: 1.3rem;
+        grid-area: 1 / 1; /* both icons share one cell, so swapping never shifts */
+      }
+      .nav-toggle .icon-close {
+        display: none;
+      }
+      .nav-scrim {
+        display: none;
+      }
+
+      @media (max-width: 62rem) {
+        /* the bar itself */
+        .mobile-bar {
+          display: flex;
+          align-items: center;
+          gap: 0.7rem;
+          position: fixed;
+          top: 0;
+          left: 0;
+          right: 0;
+          height: 3.4rem;
+          padding: 0 0.9rem;
+          background: var(--surface);
+          border-bottom: 1px solid var(--line);
+          box-shadow: var(--shadow);
+          z-index: 40;
+        }
+        .mobile-bar .bar-brand {
+          font: 600 0.95rem/1 var(--mono);
+          color: var(--accent);
+          letter-spacing: -0.01em;
+        }
+        /* the existing theme toggle rides on the right end of the bar */
+        .theme-toggle {
+          top: 0.525rem;
+          right: 0.9rem;
+          border-radius: 0.6rem;
+          z-index: 41;
+        }
+        /* make room for the fixed bar and keep anchors clear of it */
+        body {
+          padding-top: 3.4rem;
+        }
+        html {
+          scroll-padding-top: 4.4rem;
+        }
+
+        /* hamburger flips to a close icon while the drawer is open */
+        body.nav-open .nav-toggle .icon-menu {
+          display: none;
+        }
+        body.nav-open .nav-toggle .icon-close {
+          display: block;
+        }
+
+        /* dimmed backdrop behind the drawer */
+        .nav-scrim {
+          display: block;
+          position: fixed;
+          inset: 3.4rem 0 0;
+          background: var(--scrim);
+          opacity: 0;
+          visibility: hidden;
+          transition: opacity 0.18s, visibility 0.18s;
+          z-index: 35;
+        }
+        body.nav-open .nav-scrim {
+          opacity: 1;
+          visibility: visible;
+        }
+
+        /* the sidebar becomes a drawer that drops down from the bar */
+        .rail {
+          position: fixed;
+          top: 3.4rem;
+          left: 0;
+          right: 0;
+          max-height: calc(100dvh - 3.4rem);
+          overflow-y: auto;
+          padding: 1.4rem 1.6rem 2rem;
+          background: var(--ground);
+          border-bottom: 1px solid var(--line);
+          box-shadow: var(--shadow);
+          z-index: 36;
+          transform: translateY(-0.5rem);
+          opacity: 0;
+          visibility: hidden;
+          transition: opacity 0.18s, transform 0.18s, visibility 0.18s;
+        }
+        body.nav-open .rail {
+          transform: none;
+          opacity: 1;
+          visibility: visible;
+        }
+
+        /* inside the drawer the TOC is always expanded — no inner collapse */
+        .toc-shell {
+          border: 0;
+          background: none;
+          padding: 0;
+          margin: 0;
+        }
+        .toc-shell > summary {
+          display: none;
+        }
+      }
+      @media (min-width: 62.001rem) {
+        .toc-shell > summary {
+          display: none;
+        }
+      }
+
+      /* ── content ─────────────────────────────────────────────────────── */
+      main {
+        padding: 2.25rem 0 6rem;
+        min-width: 0;
+      }
+      .lede {
+        border-bottom: 1px solid var(--line);
+        padding-bottom: 2.25rem;
+        margin-bottom: 2.5rem;
+      }
+      h1 {
+        font-family: var(--sans);
+        font-size: clamp(2.1rem, 1.4rem + 2.6vw, 3.1rem);
+        line-height: 1.06;
+        letter-spacing: -0.022em;
+        font-weight: 600;
+        margin: 0 0 0.7rem;
+        text-wrap: balance;
+      }
+      .lede p {
+        font-size: 1.08rem;
+        color: var(--ink-2);
+        margin: 0 0 1rem;
+        max-width: 62ch;
+      }
+      .lede p:last-child {
+        margin-bottom: 0;
+      }
+      .pitch {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.4rem;
+        margin-top: 1.25rem;
+      }
+      .pitch span {
+        font: 500 0.74rem/1 var(--mono);
+        color: var(--wire);
+        background: var(--surface-2);
+        border: 1px solid var(--line);
+        border-radius: 2rem;
+        padding: 0.38rem 0.7rem;
+      }
+
+      section {
+        scroll-margin-top: 1.5rem;
+        padding-top: 2.75rem;
+      }
+      section + section {
+        border-top: 1px solid var(--line-2);
+      }
+      h2 {
+        font-family: var(--sans);
+        font-size: 1.85rem;
+        line-height: 1.15;
+        letter-spacing: -0.017em;
+        font-weight: 600;
+        margin: 0 0 0.35rem;
+        text-wrap: balance;
+      }
+      h3 {
+        font-size: 1.12rem;
+        font-weight: 650;
+        letter-spacing: -0.006em;
+        margin: 2.25rem 0 0.6rem;
+        text-wrap: balance;
+      }
+      h4 {
+        font: 600 0.72rem/1 var(--sans);
+        text-transform: uppercase;
+        letter-spacing: 0.09em;
+        color: var(--muted);
+        margin: 1.75rem 0 0.55rem;
+      }
+      .eyebrow {
+        font: 600 0.68rem/1 var(--sans);
+        text-transform: uppercase;
+        letter-spacing: 0.11em;
+        color: var(--accent);
+        margin: 0 0 0.55rem;
+      }
+      p {
+        margin: 0 0 1rem;
+        max-width: 68ch;
+      }
+      li > p {
+        margin-bottom: 0.4rem;
+      }
+      a {
+        color: var(--accent);
+        text-underline-offset: 0.17em;
+        text-decoration-thickness: 0.06em;
+      }
+      a:hover {
+        color: var(--accent-2);
+      }
+      a:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+        border-radius: 0.15rem;
+      }
+      ul,
+      ol {
+        margin: 0 0 1rem;
+        padding-left: 1.25rem;
+        max-width: 68ch;
+      }
+      li {
+        margin-bottom: 0.35rem;
+      }
+      li::marker {
+        color: var(--muted);
+      }
+      strong {
+        font-weight: 640;
+      }
+      hr {
+        border: 0;
+        border-top: 1px solid var(--line-2);
+        margin: 2rem 0;
+      }
+
+      /* inline code */
+      code {
+        font-family: var(--mono);
+        font-size: 0.875em;
+      }
+      p > code,
+      li > code,
+      td > code,
+      th > code,
+      h3 > code,
+      h2 > code,
+      summary > code,
+      dt > code {
+        background: var(--inline-bg);
+        border: 1px solid var(--inline-line);
+        border-radius: 0.3rem;
+        padding: 0.08em 0.34em;
+        color: var(--inline-ink);
+        white-space: nowrap;
+      }
+      /* On a phone a long inline token like
+         `{ provide, useValue | useExisting, … }` is wider than the screen and,
+         kept on one line, pushes the whole page sideways (content gets clipped).
+         Below 62rem let these wrap; desktop keeps them on a single line. */
+      @media (max-width: 62rem) {
+        p > code,
+        li > code,
+        h3 > code,
+        h2 > code,
+        dt > code {
+          white-space: normal;
+          overflow-wrap: anywhere;
+        }
+      }
+
+      /* code blocks */
+      .snippet {
+        margin: 0 0 1.25rem;
+        border: 1px solid var(--line);
+        border-radius: 0.6rem;
+        background: var(--code-bg);
+        overflow: hidden;
+        box-shadow: var(--shadow);
+      }
+      .snippet-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: 0.45rem 0.8rem;
+        border-bottom: 1px solid var(--line-2);
+        background: var(--surface-2);
+      }
+      .snippet-lang {
+        font: 600 0.66rem/1 var(--mono);
+        text-transform: uppercase;
+        letter-spacing: 0.09em;
+        color: var(--muted);
+      }
+      .snippet-note {
+        font: 500 0.72rem/1.3 var(--sans);
+        color: var(--muted);
+        text-align: right;
+      }
+      .snippet pre {
+        margin: 0;
+        padding: 0.95rem 1rem;
+        overflow-x: auto;
+        font-size: 0.845rem;
+        line-height: 1.62;
+      }
+      .snippet code {
+        color: var(--code-ink);
+        white-space: pre;
+      }
+      .tok-str {
+        color: var(--tok-str);
+      }
+      .tok-kw {
+        color: var(--tok-kw);
+      }
+      .tok-com {
+        color: var(--tok-com);
+        font-style: italic;
+      }
+      .tok-num {
+        color: var(--tok-num);
+      }
+      .tok-key {
+        color: var(--tok-key);
+      }
+      .tok-fn {
+        color: var(--tok-fn);
+      }
+      .tok-type {
+        color: var(--tok-type);
+      }
+      .tok-tag {
+        color: var(--tok-tag);
+      }
+      .tok-punct {
+        color: var(--tok-punct);
+      }
+
+      /* callouts */
+      .note {
+        border: 1px solid var(--line);
+        border-left: 3px solid var(--accent);
+        background: var(--surface);
+        border-radius: 0.5rem;
+        padding: 0.9rem 1.1rem;
+        margin: 0 0 1.25rem;
+      }
+      .note > :last-child {
+        margin-bottom: 0;
+      }
+      .note-label {
+        font: 600 0.68rem/1 var(--sans);
+        text-transform: uppercase;
+        letter-spacing: 0.09em;
+        color: var(--accent);
+        display: block;
+        margin-bottom: 0.4rem;
+      }
+      .note.warn {
+        border-left-color: var(--warn);
+        background: var(--warn-soft);
+        border-color: var(--warn-line);
+      }
+      .note.warn .note-label {
+        color: var(--warn);
+      }
+      .note.danger {
+        border-left-color: var(--danger);
+        background: var(--danger-soft);
+        border-color: var(--danger-line);
+      }
+      .note.danger .note-label {
+        color: var(--danger);
+      }
+
+      /* tables */
+      .table-wrap {
+        overflow-x: auto;
+        margin: 0 0 1.25rem;
+        border: 1px solid var(--line);
+        border-radius: 0.6rem;
+        background: var(--surface);
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        font-size: 0.875rem;
+      }
+      th,
+      td {
+        text-align: left;
+        padding: 0.6rem 0.85rem;
+        border-bottom: 1px solid var(--line-2);
+        vertical-align: top;
+      }
+      thead th {
+        font: 600 0.68rem/1.4 var(--sans);
+        text-transform: uppercase;
+        letter-spacing: 0.07em;
+        color: var(--muted);
+        background: var(--surface-2);
+        white-space: nowrap;
+      }
+      tbody tr:last-child td {
+        border-bottom: 0;
+      }
+      td code {
+        white-space: nowrap;
+      }
+      td:first-child {
+        white-space: nowrap;
+      }
+
+      /* definition rows for option reference */
+      .opts {
+        display: flex;
+        flex-direction: column;
+        gap: 0;
+        border: 1px solid var(--line);
+        border-radius: 0.6rem;
+        overflow: hidden;
+        margin: 0 0 1.25rem;
+        background: var(--surface);
+      }
+      .opt {
+        display: grid;
+        grid-template-columns: 13rem minmax(0, 1fr);
+        gap: 1.25rem;
+        padding: 0.8rem 1rem;
+        border-bottom: 1px solid var(--line-2);
+      }
+      .opt:last-child {
+        border-bottom: 0;
+      }
+      @media (max-width: 46rem) {
+        .opt {
+          grid-template-columns: minmax(0, 1fr);
+          gap: 0.25rem;
+        }
+      }
+      .opt-name {
+        font: 600 0.82rem/1.5 var(--mono);
+        color: var(--accent);
+        word-break: break-word;
+      }
+      .opt-type {
+        display: block;
+        font: 400 0.74rem/1.45 var(--mono);
+        color: var(--muted);
+        margin-top: 0.15rem;
+        white-space: normal;
+      }
+      .opt-body {
+        font-size: 0.9rem;
+        color: var(--ink-2);
+      }
+      .opt-body > :last-child {
+        margin-bottom: 0;
+      }
+      .opt-body p {
+        margin-bottom: 0.5rem;
+        max-width: none;
+      }
+
+      .anchor {
+        color: var(--muted);
+        text-decoration: none;
+        opacity: 0;
+        margin-left: 0.4rem;
+        font-weight: 400;
+      }
+      h2:hover .anchor,
+      h3:hover .anchor,
+      .anchor:focus-visible {
+        opacity: 1;
+      }
+
+      footer {
+        border-top: 1px solid var(--line);
+        margin-top: 4rem;
+        padding-top: 1.5rem;
+        color: var(--muted);
+        font-size: 0.85rem;
+      }
+    </style>
+  </head>
+  <body>
+    <header class="mobile-bar">
+      <button class="nav-toggle" type="button" id="nav-toggle" aria-label="Open navigation" aria-controls="site-rail" aria-expanded="false">
+        <svg class="icon icon-menu" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+        </svg>
+        <svg class="icon icon-close" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+        </svg>
+      </button>
+      <span class="bar-brand">agent-report</span>
+    </header>
+    <div class="nav-scrim" id="nav-scrim"></div>
+
+    <button class="theme-toggle" type="button" id="theme-toggle" aria-label="Switch theme">
+      <svg class="icon icon-moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
+      </svg>
+      <svg class="icon icon-sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.8" />
+        <g stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+          <path d="M12 2.6v2.2M12 19.2v2.2M4.2 12H2M22 12h-2.2" />
+          <path d="M5.9 5.9 4.4 4.4M19.6 19.6l-1.5-1.5M18.1 5.9l1.5-1.5M4.4 19.6l1.5-1.5" />
+        </g>
+      </svg>
+    </button>
+
+    <div class="shell">
+      <div class="rail" id="site-rail">
+        <div class="brand">
+          <span class="brand-mark">agent-report</span>
+          <span class="brand-ver">0.1.5</span>
+        </div>
+        <p class="brand-sub">
+          An implementation report of a Claude Code session, as one offline HTML page.
+        </p>
+
+        <details class="toc-shell" open>
+          <summary>Contents</summary>
+          <p class="toc-title">Contents</p>
+          <nav class="toc" aria-label="Table of contents">
+            <ol>
+              <li><a href="#why">Why agent-report</a></li>
+              <li>
+                <a href="#install">Install</a>
+                <ol>
+                  <li><a href="#after-install">After installing</a></li>
+                  <li><a href="#cli-path">The CLI in your own terminal</a></li>
+                </ol>
+              </li>
+              <li><a href="#quick-start">Quick start</a></li>
+              <li>
+                <a href="#how-it-works">How it works</a>
+                <ol>
+                  <li><a href="#hooks">While you work</a></li>
+                  <li><a href="#pipeline">When you ask for a report</a></li>
+                  <li><a href="#where">Where the work runs</a></li>
+                </ol>
+              </li>
+              <li>
+                <a href="#report">What is in the report</a>
+                <ol>
+                  <li><a href="#reading">Reading it</a></li>
+                </ol>
+              </li>
+              <li><a href="#readiness">Readiness</a></li>
+              <li><a href="#notes">Notes</a></li>
+              <li><a href="#evidence">Evidence and validation</a></li>
+              <li>
+                <a href="#commands">Commands</a>
+                <ol>
+                  <li><a href="#slash">In Claude Code</a></li>
+                  <li><a href="#cli">In the terminal</a></li>
+                  <li><a href="#cmd-status">status</a></li>
+                  <li><a href="#cmd-note">note</a></li>
+                  <li><a href="#cmd-notes">notes</a></li>
+                  <li><a href="#cmd-list">list</a></li>
+                  <li><a href="#cmd-open">open</a></li>
+                  <li><a href="#cmd-gc">gc</a></li>
+                  <li><a href="#cmd-setup">setup</a></li>
+                  <li><a href="#cmd-doctor">doctor</a></li>
+                  <li><a href="#cmd-version">version</a></li>
+                  <li><a href="#internal">Internal commands</a></li>
+                </ol>
+              </li>
+              <li>
+                <a href="#configuration">Configuration</a>
+                <ol>
+                  <li><a href="#config-file">Config file</a></li>
+                  <li><a href="#environment">Environment variables</a></li>
+                </ol>
+              </li>
+              <li><a href="#data">Data on disk</a></li>
+              <li><a href="#privacy">Privacy</a></li>
+              <li><a href="#limitations">Limitations</a></li>
+              <li><a href="#related">Works with</a></li>
+            </ol>
+          </nav>
+        </details>
+      </div>
+
+      <main>
+        <header class="lede">
+          <h1>agent-report</h1>
+          <p>
+            An implementation report of a Claude Code session: one offline HTML page that explains what
+            was asked, what changed, why, and how it was checked.
+          </p>
+          <p>
+            It is for people who hand real work to an agent and then have to review it, or pass it to
+            someone who does not know the project. agent-report collects the facts of the session, lets
+            separate writer agents explain them, checks every claim against those facts and renders the
+            result.
+          </p>
+          <p>
+            Install the plugin, work as usual, and type <code>/agent-report</code> when the work is
+            finished.
+          </p>
+          <div class="pitch">
+            <span>every changed file explained</span>
+            <span>decisions with who and why</span>
+            <span>claims tied to evidence</span>
+            <span>one offline HTML page</span>
+            <span>only when you ask</span>
+          </div>
+        </header>
+
+        <!-- ─────────────────────────────────────────────────────────── -->
+        <section id="why">
+          <p class="eyebrow">Getting started</p>
+          <h2>
+            Why agent-report<a class="anchor" href="#why" aria-label="Link to Why agent-report">#</a>
+          </h2>
+          <p>
+            After a long session with an agent you are left with a diff and a very long chat. The diff
+            shows what changed, not why. The chat holds the reasons somewhere between tool output,
+            sub-agent runs and compacted history. So the questions a reviewer asks first have no quick
+            answer: <strong>which choices were mine and which were the agent's</strong>, what was
+            rejected, was any of it verified, and what is still open.
+          </p>
+          <p>
+            agent-report changes four things:
+          </p>
+          <ul>
+            <li>
+              <strong>Explanations next to the code.</strong> Every changed source, test and config file
+                      says why it had to change, and every non-trivial hunk has a comment, like a pull request
+                      reviewed by its author.
+            </li>
+            <li>
+              <strong>Decisions with an owner.</strong> Each decision is marked as yours, the agent's, a
+                      sub-agent's or an assumption. A decision can be called yours only if it cites your prompt,
+                      your answer or a plan.
+            </li>
+            <li>
+              <strong>Claims you can follow.</strong> Statements point at <a href="#evidence">evidence
+                      ids</a>: a line, a QA check, a prompt. An id that does not exist is rejected.
+            </li>
+            <li>
+              <strong>No report on unfinished work.</strong> While a change is unverified or a sub-agent
+                      is still running, <a href="#readiness">agent-report refuses</a> and says what is left.
+            </li>
+          </ul>
+          <p>
+            When you do not need it: a small change you are going to read yourself. A report starts extra
+            model runs, one or more writer agents, so it has a price. It is also not a code review. It
+            explains the work; it does not judge it. For an independent check use
+            <a href="https://dmytromykhailiuk.github.io/agent-verify-loop/">agent-verify-loop</a>.
+          </p>
+        </section>
+
+        <!-- ─────────────────────────────────────────────────────────── -->
+        <section id="install">
+          <h2>
+            Install<a class="anchor" href="#install" aria-label="Link to Install">#</a>
+          </h2>
+          <p>
+            Run these two commands inside Claude Code:
+          </p>
+          <div class="snippet">
+            <div class="snippet-head"><span class="snippet-lang">sh</span></div>
+            <pre><code data-lang="sh">/plugin marketplace add dmytromykhailiuk/agent-report
+/plugin install agent-report@agent-report</code></pre>
+          </div>
+          <p>
+            From a local checkout, add the folder instead:
+            <code>/plugin marketplace add /path/to/agent-report</code>. The hooks come with the plugin;
+            notes and snapshots are collected for sessions started after the install.
+          </p>
+          <div class="note">
+            <span class="note-label">Requirements</span>
+            <p>
+              <code>python3</code> 3.10 or newer on <code>PATH</code>, on macOS or Linux. There are no
+              Python packages to install. <code>git</code> is used to build the diff of a repository.
+            </p>
+          </div>
+          <h3 id="after-install">
+            After installing<a class="anchor" href="#after-install" aria-label="Link to After installing">#</a>
+          </h3>
+          <ol>
+            <li>
+              <strong>Run setup.</strong> <code>/agent-report setup</code> shows what it would change:
+                      one permission rule in your Claude Code <code>settings.json</code>, so the CLI runs without a
+                      prompt, and a default <a href="#config-file">config file</a>. Nothing is written until you
+                      agree.
+            </li>
+            <li>
+              <strong>Pick the language.</strong> Reports are in English. For Ukrainian run
+                      <code>agent-report setup --apply --lang uk</code>, or set <code>language</code> in the
+                      config.
+            </li>
+            <li>
+              <strong>Check it.</strong> <code>/agent-report doctor</code> tells you what is missing,
+                      including which optional tools were found.
+            </li>
+          </ol>
+          <div class="note warn">
+            <span class="note-label">After a plugin update</span>
+            <p>
+              The permission rule contains the path of the installed CLI, and that path includes the plugin
+              version. Run setup again: it removes the stale rule and adds the new one.
+            </p>
+          </div>
+          <h3 id="cli-path">
+            The CLI in your own terminal<a class="anchor" href="#cli-path" aria-label="Link to The CLI in your own terminal">#</a>
+          </h3>
+          <p>
+            In Claude Code you type <code>/agent-report</code>. The work behind it is done by a plain
+            command at <code>skills/agent-report/bin/agent-report</code> inside the plugin or the
+            checkout. The examples on this page call it <code>agent-report</code>:
+          </p>
+          <div class="snippet">
+            <div class="snippet-head"><span class="snippet-lang">sh</span></div>
+            <pre><code data-lang="sh">alias agent-report=/path/to/agent-report/skills/agent-report/bin/agent-report</code></pre>
+          </div>
+          <p>
+            Use an alias, not a symlink: the CLI looks for its page template and prompts next to the path
+            it was called by.
+          </p>
+        </section>
+
+        <!-- ─────────────────────────────────────────────────────────── -->
+        <section id="quick-start">
+          <h2>
+            Quick start<a class="anchor" href="#quick-start" aria-label="Link to Quick start">#</a>
+          </h2>
+          <p>
+            Finish the work, then ask for the report in the same session:
+          </p>
+          <div class="snippet">
+            <div class="snippet-head"><span class="snippet-lang">sh</span></div>
+            <pre><code data-lang="sh">/agent-report</code></pre>
+          </div>
+          <p>
+            Claude collects the facts, starts the writer agents, validates what they wrote and renders the
+            page. The page opens in the browser, and the chat gets only its absolute path and one status
+            line, so the report's content never fills the model's context. You can also say it in plain
+            words, for example "implementation report".
+          </p>
+          <p>
+            If the work is not finished, there is no report. You get the reasons instead, for example:
+          </p>
+          <div class="snippet">
+            <div class="snippet-head"><span class="snippet-lang">text</span></div>
+            <pre><code data-lang="text">Not ready for a report:
+- Repo web-shop: 3 changed files are not verified (verify-loop idle). Run /verify-loop, or skip it explicitly.</code></pre>
+          </div>
+          <p>
+            Resolve what is listed and run <code>/agent-report</code> again. The render step ends with a
+            short summary and the path:
+          </p>
+          <div class="snippet">
+            <div class="snippet-head"><span class="snippet-lang">text</span></div>
+            <pre><code data-lang="text">rendered: 0 soft item(s) dropped
+/path/to/agent-report/reports/3f2b9c1e-7a10-4c55-9d2e-0b6f1a2c4d88/20261114-101500/report.html</code></pre>
+          </div>
+          <p>
+            Next to <code>report.html</code> there is <code>report.md</code>, the same report as Markdown.
+          </p>
+        </section>
+
+        <!-- ─────────────────────────────────────────────────────────── -->
+        <section id="how-it-works">
+          <p class="eyebrow">How it works</p>
+          <h2>
+            How it works<a class="anchor" href="#how-it-works" aria-label="Link to How it works">#</a>
+          </h2>
+          <p>
+            The facts and the explanation are kept apart. A script collects what can be observed: your
+            prompts, the diff, the verification runs, the cost. Separate agents, which have not seen the
+            conversation, explain it, and a validator checks their text against those facts.
+          </p>
+          <div class="snippet">
+            <div class="snippet-head"><span class="snippet-lang">text</span></div>
+            <pre><code data-lang="text">session ──hooks──▶ sessions/&lt;root&gt;/          registry, questions, plans, notes, snapshots
+                          │
+transcripts, git,         ▼
+verify-loop, cost ───▶ collect ──▶ facts.json, evidence.json, diff/
+                          │
+                       prepare ──▶ writer-task*.md
+                          │
+             report-writer agents ──put──▶ narrative.parts/
+                          │
+                      validate ──▶ render ──▶ report.html, report.md</code></pre>
+          </div>
+          <p>
+            The <em>root</em> is the main session. Sub-agent sessions are registered under it, so one
+            report covers the whole tree.
+          </p>
+          <h3 id="hooks">
+            While you work<a class="anchor" href="#hooks" aria-label="Link to While you work">#</a>
+          </h3>
+          <p>
+            Four hooks record what would be lost later. They never block the session: every hook exits
+            with 0 and writes its errors to <code>hook.log</code>.
+          </p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Hook</th>
+                  <th>What it records</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>SessionStart</td>
+                  <td>Registers the session under its root, adds the instruction to record
+                    <a href="#notes">notes</a> to its context, and once a day starts the cleanup.</td>
+                </tr>
+                <tr>
+                  <td>PostToolUse</td>
+                  <td>Only after <code>AskUserQuestion</code> and <code>ExitPlanMode</code>: the
+                    questions with your answers, and the plans with a copy of the plan file.</td>
+                </tr>
+                <tr>
+                  <td>Stop</td>
+                  <td>Copies the verify-loop runs and the results of Herdr agents into the state
+                    directory, because both tools clean up their own files.</td>
+                </tr>
+                <tr>
+                  <td>SessionEnd</td>
+                  <td>The same copy, and the end time of the session.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <h3 id="pipeline">
+            When you ask for a report<a class="anchor" href="#pipeline" aria-label="Link to When you ask for a report">#</a>
+          </h3>
+          <ol>
+            <li>
+              <strong>Collect.</strong> Takes a last snapshot, checks <a href="#readiness">readiness</a>
+                      and writes <code>facts.json</code> and <code>evidence.json</code>. Every observed fact gets an
+                      evidence id.
+            </li>
+            <li>
+              <strong>Build the diff.</strong> Only files the session touched are included. The base is
+                      the tree that verify-loop recorded before its first run, otherwise <code>HEAD</code>. When a
+                      git diff cannot be built, saved verify-loop patches or the edits in the transcript are used
+                      instead. This is part of the collect step.
+            </li>
+            <li>
+              <strong>Prepare.</strong> Splits the changed files into batches of 15, most important
+                      first, and writes one self-contained task file per writer.
+            </li>
+            <li>
+              <strong>Write.</strong> The writers start in parallel. They only read the repository. The
+                      first one writes all sections and explains the first batch; each other writer explains one
+                      more batch of files. Every section is stored with <code>put</code>, which checks it at once,
+                      and the writer fixes what is rejected, up to three rounds by default.
+            </li>
+            <li>
+              <strong>Validate.</strong> The parts are merged and every <a href="#evidence">rule</a> is
+                      run over the whole text.
+            </li>
+            <li>
+              <strong>Render.</strong> The facts, the text and QA screenshots are embedded into one HTML
+                      file. Parts that are still invalid are left out, and the page says
+                      <em>Explanation incomplete</em>.
+            </li>
+          </ol>
+          <h3 id="where">
+            Where the work runs<a class="anchor" href="#where" aria-label="Link to Where the work runs">#</a>
+          </h3>
+          <p>
+            Writer output is large, so agent-report keeps it out of your session where it can.
+          </p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Where you are</th>
+                  <th>What your session does</th>
+                  <th>Who does the rest</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Inside <a href="https://dmytromykhailiuk.github.io/herdr-agents/">Herdr</a>, with
+                    <code>herdr-agent</code> available</td>
+                  <td>Runs collect and starts one <code>report-orchestrator</code> agent.</td>
+                  <td>The orchestrator, in its own tab, runs prepare, the writers, validate and render. It
+                    returns the path and a status line, and asks you in its tab if a writer is stopped by a
+                    dialog.</td>
+                </tr>
+                <tr>
+                  <td>Anywhere else</td>
+                  <td>Runs every step itself.</td>
+                  <td>Writers are background sub-agents of the Agent tool.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- ─────────────────────────────────────────────────────────── -->
+        <section id="report">
+          <p class="eyebrow">Features</p>
+          <h2>
+            What is in the report<a class="anchor" href="#report" aria-label="Link to What is in the report">#</a>
+          </h2>
+          <p>
+            One HTML file with everything inside: no server, no network requests. A section with nothing
+            to show is left out.
+          </p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Section</th>
+                  <th>What it tells the reader</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Header, TL;DR</td>
+                  <td>Outcome, verification state, files, lines, decisions and findings at a glance.</td>
+                </tr>
+                <tr>
+                  <td>Project context</td>
+                  <td>What the project is, where in it the change lives, and a short glossary.</td>
+                </tr>
+                <tr>
+                  <td>Task</td>
+                  <td>What was asked, requirements, acceptance criteria with their status, what was out of scope.</td>
+                </tr>
+                <tr>
+                  <td>How it works</td>
+                  <td>A diagram of the changed flow at runtime, when there are at least three nodes.</td>
+                </tr>
+                <tr>
+                  <td>Decisions</td>
+                  <td>Who chose what, the rejected options and why.</td>
+                </tr>
+                <tr>
+                  <td>Changes</td>
+                  <td>Every file in reading order with its diff, inline comments and reviewer findings.</td>
+                </tr>
+                <tr>
+                  <td>Investigation</td>
+                  <td>Question, hypotheses and root cause. Only for investigation and debug tasks.</td>
+                </tr>
+                <tr>
+                  <td>Verification</td>
+                  <td>verify-loop runs, attempts, findings, QA checks, and what was <em>not</em> checked.</td>
+                </tr>
+                <tr>
+                  <td>Result</td>
+                  <td>What works now, how to try it, what was not done.</td>
+                </tr>
+                <tr>
+                  <td>Risks</td>
+                  <td>What could break and how to check it.</td>
+                </tr>
+                <tr>
+                  <td>Time and cost</td>
+                  <td>Totals, models and the tree of agents.</td>
+                </tr>
+                <tr>
+                  <td>Retro</td>
+                  <td>What went well and what went badly.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            Generated, lock, vendored and binary files are collected in an "Other changes" card without
+            line-by-line comments.
+          </p>
+          <p>
+            The task type decides which sections and checks apply. With changed files it is
+            <code>docs</code> when all of them are documentation, otherwise <code>code</code>. Without
+            them it is <code>plan</code> when there is a plan, else <code>debug</code> or
+            <code>investigation</code>, depending on whether your prompts talk about an error.
+          </p>
+          <h3 id="reading">
+            Reading it<a class="anchor" href="#reading" aria-label="Link to Reading it">#</a>
+          </h3>
+          <ul>
+            <li>
+              <strong>Walkthrough</strong> steps through the inline comments one by one.
+            </li>
+            <li>
+              Keys <code>j</code> and <code>k</code> go to the next and previous comment, <code>n</code>
+                      and <code>p</code> to the next and previous file, <code>Esc</code> closes the walkthrough or
+                      the navigation drawer.
+            </li>
+            <li>
+              A chip under a claim jumps to the fact it cites and highlights it.
+            </li>
+            <li>
+              Diffs switch to a split view on wide screens. There are light and dark themes.
+            </li>
+            <li>
+              Buttons expand or collapse all, copy the Markdown version and print the page.
+            </li>
+          </ul>
+        </section>
+
+        <!-- ─────────────────────────────────────────────────────────── -->
+        <section id="readiness">
+          <h2>
+            Readiness<a class="anchor" href="#readiness" aria-label="Link to Readiness">#</a>
+          </h2>
+          <p>
+            A report on half-finished work would mislead its reader, so <code>collect</code> checks the
+            session first. There is no option to force a report. <code>agent-report status</code> shows
+            the same verdict without collecting anything.
+          </p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Blocks the report</th>
+                  <th>What to do</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>A sub-agent is still running (not ended, and its transcript changed in the last 10 minutes).</td>
+                  <td>Wait for it.</td>
+                </tr>
+                <tr>
+                  <td>A verify-loop run is in flight, or open and not judged yet.</td>
+                  <td>Let <code>/verify-loop</code> finish.</td>
+                </tr>
+                <tr>
+                  <td>A verify-loop run is escalated.</td>
+                  <td>Make the decision it waits for.</td>
+                </tr>
+                <tr>
+                  <td>The last verification failed.</td>
+                  <td>Fix the findings and verify again.</td>
+                </tr>
+                <tr>
+                  <td>Changed files have not been verified.</td>
+                  <td>Run <code>/verify-loop</code>, or skip it explicitly.</td>
+                </tr>
+                <tr>
+                  <td>The last assistant message asks you a question.</td>
+                  <td>Answer it.</td>
+                </tr>
+                <tr>
+                  <td>A code or docs task has no changed files.</td>
+                  <td>Do the work first.</td>
+                </tr>
+                <tr>
+                  <td>An approved plan has not been implemented.</td>
+                  <td>Implement it. With <code>--type plan</code> the plan itself counts as the result.</td>
+                </tr>
+                <tr>
+                  <td>A plan task has no plan.</td>
+                  <td>There is nothing to report yet.</td>
+                </tr>
+                <tr>
+                  <td>An investigation or debug task has no final answer of at least 300 characters.</td>
+                  <td>Let the answer be written.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            A verification you skipped does not block: the report shows it as skipped, with the reason. A
+            change accepted with open findings produces a warning. Without verify-loop installed nothing
+            blocks on verification, and the report says the change is not verified.
+          </p>
+        </section>
+
+        <!-- ─────────────────────────────────────────────────────────── -->
+        <section id="notes">
+          <h2>
+            Notes<a class="anchor" href="#notes" aria-label="Link to Notes">#</a>
+          </h2>
+          <p>
+            Your questions and plans are recorded automatically. The reasons behind the agent's own
+            choices often are not written anywhere. So the SessionStart hook asks every session, Herdr
+            agents included, to record them while working:
+          </p>
+          <div class="snippet">
+            <div class="snippet-head"><span class="snippet-lang">sh</span></div>
+            <pre><code data-lang="sh">agent-report note decision "Use a temporary git index for the diff" \
+  --why "the loop resets its baseline after a pass" \
+  --alt "git stash: touches the work tree" \
+  --files src/diffs.py</code></pre>
+          </div>
+          <div class="snippet">
+            <div class="snippet-head"><span class="snippet-lang">text</span></div>
+            <pre><code data-lang="text">noted d1</code></pre>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Kind</th>
+                  <th>Use it for</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>decision</code></td>
+                  <td>A choice the agent made.</td>
+                </tr>
+                <tr>
+                  <td><code>user-decision</code></td>
+                  <td>A choice you made.</td>
+                </tr>
+                <tr>
+                  <td><code>assumption</code></td>
+                  <td>Something taken as true without confirmation.</td>
+                </tr>
+                <tr>
+                  <td><code>risk</code></td>
+                  <td>Something that could go wrong.</td>
+                </tr>
+                <tr>
+                  <td><code>followup</code></td>
+                  <td>Work left for later.</td>
+                </tr>
+                <tr>
+                  <td><code>deviation</code></td>
+                  <td>A change against the approved plan.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            Notes of a sub-agent are stored with the root session. The same note recorded twice is kept
+            once, with both authors. In the report they are cited as <code>d:1</code>,
+            <code>d:2</code> and so on. To stop the instruction from being added to sessions, set
+            <code>inject_instruction</code> to <code>false</code>.
+          </p>
+        </section>
+
+        <!-- ─────────────────────────────────────────────────────────── -->
+        <section id="evidence">
+          <h2>
+            Evidence and validation<a class="anchor" href="#evidence" aria-label="Link to Evidence and validation">#</a>
+          </h2>
+          <p>
+            The writers cannot just assert things. <code>collect</code> gives every fact an id, and the
+            text they write must point at those ids.
+          </p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Id</th>
+                  <th>Points at</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>p:1</code></td>
+                  <td>Your first prompt.</td>
+                </tr>
+                <tr>
+                  <td><code>q:&lt;id&gt;</code>, <code>plan:1</code></td>
+                  <td>A question you answered; a plan.</td>
+                </tr>
+                <tr>
+                  <td><code>d:1</code></td>
+                  <td>A recorded note.</td>
+                </tr>
+                <tr>
+                  <td><code>ag:&lt;id&gt;</code></td>
+                  <td>A sub-agent.</td>
+                </tr>
+                <tr>
+                  <td><code>file:</code>, <code>hunk:</code>, <code>line:</code></td>
+                  <td>A changed file, one of its hunks, or a range of lines inside a hunk.</td>
+                </tr>
+                <tr>
+                  <td><code>run:</code>, <code>f:</code>, <code>qa:</code></td>
+                  <td>A verify-loop run or attempt, a finding, a QA check or screenshot.</td>
+                </tr>
+                <tr>
+                  <td><code>ac:1</code></td>
+                  <td>An acceptance criterion.</td>
+                </tr>
+                <tr>
+                  <td><code>cost:total</code>, <code>cost:time</code></td>
+                  <td>Cost and time facts.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            These are errors, and <code>put</code> and <code>validate</code> exit with 3:
+          </p>
+          <ul>
+            <li>
+              A claim without a ref, or with an id that does not exist. The headline, the glossary and the "how to try" steps may have none.
+            </li>
+            <li>
+              A comment anchored outside the hunks of its file.
+            </li>
+            <li>
+              A changed file that is left out, or a source, test or config file with no explanation why it changed.
+            </li>
+            <li>
+              A hunk that has neither a comment nor an entry, with a reason, in the list of trivial hunks. Generated, lock, vendored and binary files are exempt.
+            </li>
+            <li>
+              A criterion marked as met without a QA check, a line, a finding or a run behind it.
+            </li>
+            <li>
+              A decision attributed to you without a prompt, question or plan.
+            </li>
+          </ul>
+          <div class="note">
+            <span class="note-label">What this does not prove</span>
+            <p>
+              Validation checks that the cited facts exist and that nothing was skipped. It cannot check that
+              a sentence is true. Read the explanation as an informed colleague's account, with the diff
+              next to it.
+            </p>
+          </div>
+        </section>
+
+        <!-- ─────────────────────────────────────────────────────────── -->
+        <section id="commands">
+          <p class="eyebrow">Reference</p>
+          <h2>
+            Commands<a class="anchor" href="#commands" aria-label="Link to Commands">#</a>
+          </h2>
+          <h3 id="slash">
+            In Claude Code<a class="anchor" href="#slash" aria-label="Link to In Claude Code">#</a>
+          </h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Command</th>
+                  <th>What happens</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>/agent-report</code></td>
+                  <td>Builds the report of the current session and opens it.</td>
+                </tr>
+                <tr>
+                  <td><code>/agent-report --lang uk</code></td>
+                  <td>The same, written in Ukrainian.</td>
+                </tr>
+                <tr>
+                  <td><code>/agent-report --no-open</code></td>
+                  <td>Builds it without opening the browser.</td>
+                </tr>
+                <tr>
+                  <td><code>/agent-report list</code></td>
+                  <td>Lists generated reports.</td>
+                </tr>
+                <tr>
+                  <td><code>/agent-report open [id]</code></td>
+                  <td>Opens a report, the latest by default, and prints its path.</td>
+                </tr>
+                <tr>
+                  <td><code>/agent-report status</code></td>
+                  <td>Says whether the session is ready, with the blockers.</td>
+                </tr>
+                <tr>
+                  <td><code>/agent-report notes</code></td>
+                  <td>Shows the recorded notes.</td>
+                </tr>
+                <tr>
+                  <td><code>/agent-report doctor</code></td>
+                  <td>Checks the installation.</td>
+                </tr>
+                <tr>
+                  <td><code>/agent-report setup</code></td>
+                  <td>Shows the planned changes and applies them only after you agree.</td>
+                </tr>
+                <tr>
+                  <td><code>/agent-report gc</code></td>
+                  <td>Shows what has expired and deletes it only after you agree.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            The full name is <code>/agent-report:agent-report</code>; the short form works unless another
+            command already uses that name. A report is generated only when you ask for one: Claude does
+            not start or suggest it on its own.
+          </p>
+          <h3 id="cli">
+            In the terminal<a class="anchor" href="#cli" aria-label="Link to In the terminal">#</a>
+          </h3>
+          <p>
+            Outside Claude Code there is no current session, so <code>status</code> needs
+            <code>--session</code>. <code>list</code> shows the ids of sessions that already have a
+            report. Exit codes: 0 success, 2 wrong usage, 3 validation failed (or
+            <code>setup</code> could not parse a settings or config file), 10 not ready for a report.
+          </p>
+          <h3 id="cmd-status">
+            status<a class="anchor" href="#cmd-status" aria-label="Link to status">#</a>
+          </h3>
+          <p>
+            The <a href="#readiness">readiness</a> verdict. Exit 0 when ready, 10 when not.
+          </p>
+          <div class="snippet">
+            <div class="snippet-head"><span class="snippet-lang">sh</span></div>
+            <pre><code data-lang="sh">agent-report status --session &lt;sid&gt;</code></pre>
+          </div>
+          <div class="snippet">
+            <div class="snippet-head"><span class="snippet-lang">text</span></div>
+            <pre><code data-lang="text">Ready for a report (task type: code).
+- web-shop: passed</code></pre>
+          </div>
+          <div class="opts">
+            <div class="opt">
+              <div class="opt-name">
+                --session<span class="opt-type">SID</span>
+              </div>
+              <div class="opt-body">
+                <p>
+                  Session to check. Default: the session the command runs in.
+                </p>
+              </div>
+            </div>
+            <div class="opt">
+              <div class="opt-name">
+                --type<span class="opt-type">code | docs | plan | investigation | debug</span>
+              </div>
+              <div class="opt-body">
+                <p>
+                  Apply the rules of this task type instead of the detected one.
+                </p>
+              </div>
+            </div>
+            <div class="opt">
+              <div class="opt-name">
+                --json<span class="opt-type">flag</span>
+              </div>
+              <div class="opt-body">
+                <p>
+                  Print the verdict with blockers, warnings and the state of each repository as JSON.
+                </p>
+              </div>
+            </div>
+          </div>
+          <h3 id="cmd-note">
+            note<a class="anchor" href="#cmd-note" aria-label="Link to note">#</a>
+          </h3>
+          <p>
+            Records one <a href="#notes">note</a>. It takes a kind and a text, and runs only inside a
+            Claude Code session, which supplies the session id.
+          </p>
+          <div class="snippet">
+            <div class="snippet-head"><span class="snippet-lang">sh</span></div>
+            <pre><code data-lang="sh">agent-report note risk "The cache is not cleared on logout" --files src/auth.py</code></pre>
+          </div>
+          <div class="opts">
+            <div class="opt">
+              <div class="opt-name">
+                --why<span class="opt-type">text</span>
+              </div>
+              <div class="opt-body">
+                <p>
+                  The reason.
+                </p>
+              </div>
+            </div>
+            <div class="opt">
+              <div class="opt-name">
+                --alt<span class="opt-type">text</span>
+              </div>
+              <div class="opt-body">
+                <p>
+                  A rejected alternative, ideally as "option: why not". Repeat for several.
+                </p>
+              </div>
+            </div>
+            <div class="opt">
+              <div class="opt-name">
+                --files<span class="opt-type">a,b</span>
+              </div>
+              <div class="opt-body">
+                <p>
+                  Comma-separated files the note is about. A file with notes is listed higher in the report.
+                </p>
+              </div>
+            </div>
+            <div class="opt">
+              <div class="opt-name">
+                --by<span class="opt-type">name</span>
+              </div>
+              <div class="opt-body">
+                <p>
+                  Author. Default: the Herdr agent id, otherwise the session id.
+                </p>
+              </div>
+            </div>
+            <div class="opt">
+              <div class="opt-name">
+                --ref<span class="opt-type">id</span>
+              </div>
+              <div class="opt-body">
+                <p>
+                  A reference to keep with the note. Repeatable. The report does not use it.
+                </p>
+              </div>
+            </div>
+          </div>
+          <h3 id="cmd-notes">
+            notes<a class="anchor" href="#cmd-notes" aria-label="Link to notes">#</a>
+          </h3>
+          <p>
+            Lists the notes of the current session tree, one per line.
+          </p>
+          <div class="opts">
+            <div class="opt">
+              <div class="opt-name">
+                --json<span class="opt-type">flag</span>
+              </div>
+              <div class="opt-body">
+                <p>
+                  Full records as JSON.
+                </p>
+              </div>
+            </div>
+          </div>
+          <h3 id="cmd-list">
+            list<a class="anchor" href="#cmd-list" aria-label="Link to list">#</a>
+          </h3>
+          <p>
+            Every report on this machine, newest first, as tab-separated columns: root session, report id,
+            state (<code>collected</code>, <code>written</code> or <code>rendered</code>), creation time,
+            title and path.
+          </p>
+          <div class="opts">
+            <div class="opt">
+              <div class="opt-name">
+                --json<span class="opt-type">flag</span>
+              </div>
+              <div class="opt-body">
+                <p>
+                  The same as JSON.
+                </p>
+              </div>
+            </div>
+          </div>
+          <h3 id="cmd-open">
+            open<a class="anchor" href="#cmd-open" aria-label="Link to open">#</a>
+          </h3>
+          <p>
+            Opens <code>report.html</code> in the browser and prints its path. The argument is a report
+            id; the default is the latest report.
+          </p>
+          <div class="snippet">
+            <div class="snippet-head"><span class="snippet-lang">sh</span></div>
+            <pre><code data-lang="sh">agent-report open
+agent-report open 20261114-101500</code></pre>
+          </div>
+          <div class="opts">
+            <div class="opt">
+              <div class="opt-name">
+                --session<span class="opt-type">SID</span>
+              </div>
+              <div class="opt-body">
+                <p>
+                  Look for the report under this session.
+                </p>
+              </div>
+            </div>
+          </div>
+          <h3 id="cmd-gc">
+            gc<a class="anchor" href="#cmd-gc" aria-label="Link to gc">#</a>
+          </h3>
+          <p>
+            Deletes reports older than the retention time, and the data of sessions that have no report
+            left and were not touched for a while. See <a href="#data">Data on disk</a>.
+          </p>
+          <div class="opts">
+            <div class="opt">
+              <div class="opt-name">
+                --dry-run<span class="opt-type">flag</span>
+              </div>
+              <div class="opt-body">
+                <p>
+                  Only list what would be deleted.
+                </p>
+              </div>
+            </div>
+          </div>
+          <h3 id="cmd-setup">
+            setup<a class="anchor" href="#cmd-setup" aria-label="Link to setup">#</a>
+          </h3>
+          <p>
+            Adds the permission rule <code>Bash(&lt;path of the CLI&gt; *)</code> to
+            <code>settings.json</code>, removes rules of older versions and creates the config file. A
+            backup of the settings file is made before it is changed.
+          </p>
+          <div class="snippet">
+            <div class="snippet-head"><span class="snippet-lang">sh</span></div>
+            <pre><code data-lang="sh">agent-report setup                     # show the planned changes
+agent-report setup --apply --lang uk   # write them</code></pre>
+          </div>
+          <div class="opts">
+            <div class="opt">
+              <div class="opt-name">
+                --dry-run<span class="opt-type">flag</span>
+              </div>
+              <div class="opt-body">
+                <p>
+                  Print the planned changes. This is the default.
+                </p>
+              </div>
+            </div>
+            <div class="opt">
+              <div class="opt-name">
+                --apply<span class="opt-type">flag</span>
+              </div>
+              <div class="opt-body">
+                <p>
+                  Write the changes.
+                </p>
+              </div>
+            </div>
+            <div class="opt">
+              <div class="opt-name">
+                --uninstall<span class="opt-type">flag</span>
+              </div>
+              <div class="opt-body">
+                <p>
+                  Remove the permission rules. It writes at once, with no dry run, and keeps the config and your data.
+                </p>
+              </div>
+            </div>
+            <div class="opt">
+              <div class="opt-name">
+                --settings<span class="opt-type">path</span>
+              </div>
+              <div class="opt-body">
+                <p>
+                  Settings file. Default <code>~/.claude/settings.json</code>.
+                </p>
+              </div>
+            </div>
+            <div class="opt">
+              <div class="opt-name">
+                --lang<span class="opt-type">code</span>
+              </div>
+              <div class="opt-body">
+                <p>
+                  Store the report language in the config.
+                </p>
+              </div>
+            </div>
+          </div>
+          <h3 id="cmd-doctor">
+            doctor<a class="anchor" href="#cmd-doctor" aria-label="Link to doctor">#</a>
+          </h3>
+          <p>
+            Checks the Python version, the state directory, the config, the permission rule, whether
+            verify-loop and agent-cost are found, the hooks file, recent hook errors and the transcript
+            folder. Exit 1 when a check fails; warnings do not change the exit code.
+          </p>
+          <div class="opts">
+            <div class="opt">
+              <div class="opt-name">
+                --json<span class="opt-type">flag</span>
+              </div>
+              <div class="opt-body">
+                <p>
+                  Machine-readable result.
+                </p>
+              </div>
+            </div>
+            <div class="opt">
+              <div class="opt-name">
+                --settings<span class="opt-type">path</span>
+              </div>
+              <div class="opt-body">
+                <p>
+                  Settings file to check. Default <code>~/.claude/settings.json</code>.
+                </p>
+              </div>
+            </div>
+          </div>
+          <h3 id="cmd-version">
+            version<a class="anchor" href="#cmd-version" aria-label="Link to version">#</a>
+          </h3>
+          <div class="snippet">
+            <div class="snippet-head"><span class="snippet-lang">sh</span></div>
+            <pre><code data-lang="sh">agent-report version</code></pre>
+          </div>
+          <div class="snippet">
+            <div class="snippet-head"><span class="snippet-lang">text</span></div>
+            <pre><code data-lang="text">agent-report 0.1.5 (contract 1)</code></pre>
+          </div>
+          <div class="opts">
+            <div class="opt">
+              <div class="opt-name">
+                --json<span class="opt-type">flag</span>
+              </div>
+              <div class="opt-body">
+                <p>
+                  Also the skill directory and the CLI path.
+                </p>
+              </div>
+            </div>
+          </div>
+          <h3 id="internal">
+            Internal commands<a class="anchor" href="#internal" aria-label="Link to Internal commands">#</a>
+          </h3>
+          <p>
+            The steps of the pipeline. The skill and the writer agents call them; you do not need to,
+            except to repeat one step while debugging. <code>--report</code> takes a report id and
+            defaults to <code>latest</code>.
+          </p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Command</th>
+                  <th>Options</th>
+                  <th>What it does</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>agent-report collect</code></td>
+                  <td><code>--lang</code>, <code>--type</code>, <code>--session</code>, <code>--json</code></td>
+                  <td>Checks readiness and writes a new report folder with the facts. Exit 10 when not ready.</td>
+                </tr>
+                <tr>
+                  <td><code>agent-report prepare</code></td>
+                  <td><code>--report</code>, <code>--session</code>, <code>--json</code></td>
+                  <td>Writes the writer task files.</td>
+                </tr>
+                <tr>
+                  <td><code>agent-report put</code></td>
+                  <td><code>--report</code>, <code>--section</code> (required), <code>--batch</code>, <code>--session</code>, <code>--json</code></td>
+                  <td>Reads one section as JSON from stdin, checks it and stores it.</td>
+                </tr>
+                <tr>
+                  <td><code>agent-report validate</code></td>
+                  <td><code>--report</code>, <code>--scope</code> (<code>all</code>, <code>main</code> or a batch number), <code>--session</code>, <code>--json</code></td>
+                  <td>Merges the parts and runs every rule. Exit 3 on errors.</td>
+                </tr>
+                <tr>
+                  <td><code>agent-report render</code></td>
+                  <td><code>--report</code>, <code>--session</code>, <code>--lang</code>, <code>--no-open</code></td>
+                  <td>Writes <code>report.html</code> and <code>report.md</code>. Here <code>--lang</code> changes the page labels, not the written text.</td>
+                </tr>
+                <tr>
+                  <td><code>agent-report sweep</code></td>
+                  <td><code>--json</code></td>
+                  <td>Copies verify-loop runs and Herdr results into the state directory now.</td>
+                </tr>
+                <tr>
+                  <td><code>agent-report hook</code></td>
+                  <td><code>session-start</code>, <code>post-tool</code>, <code>stop</code>, <code>session-end</code></td>
+                  <td>Entry point of the plugin's hooks. Always exits 0.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- ─────────────────────────────────────────────────────────── -->
+        <section id="configuration">
+          <h2>
+            Configuration<a class="anchor" href="#configuration" aria-label="Link to Configuration">#</a>
+          </h2>
+          <p>
+            Everything has a default. <code>setup</code> writes them into the config file, or you create it yourself.
+          </p>
+          <h3 id="config-file">
+            Config file<a class="anchor" href="#config-file" aria-label="Link to Config file">#</a>
+          </h3>
+          <p>
+            <code>~/.config/agent-report/config.json</code>, shown here with the defaults:
+          </p>
+          <div class="snippet">
+            <div class="snippet-head"><span class="snippet-lang">json</span></div>
+            <pre><code data-lang="json">{
+  "language": "en",
+  "writer": {
+    "model": "opus",
+    "effort": "medium",
+    "timeout_s": 1500,
+    "max_rounds": 3,
+    "files_per_batch": 15
+  },
+  "inject_instruction": true,
+  "retention_days": 20,
+  "orphan_session_days": 10,
+  "snapshot": { "max_file_mb": 5 }
+}</code></pre>
+          </div>
+          <p>
+            Keys you leave out keep their defaults.
+          </p>
+          <div class="opts">
+            <div class="opt">
+              <div class="opt-name">
+                language<span class="opt-type">code</span>
+              </div>
+              <div class="opt-body">
+                <p>
+                  Language of the written text. The page labels exist in <code>en</code> and
+                            <code>uk</code>; other codes get English labels. Default <code>en</code>.
+                </p>
+              </div>
+            </div>
+            <div class="opt">
+              <div class="opt-name">
+                writer.model<span class="opt-type">model</span>
+              </div>
+              <div class="opt-body">
+                <p>
+                  Model of the writer agents. Default <code>opus</code>.
+                </p>
+              </div>
+            </div>
+            <div class="opt">
+              <div class="opt-name">
+                writer.effort<span class="opt-type">effort</span>
+              </div>
+              <div class="opt-body">
+                <p>
+                  Reasoning effort of the writers. Default <code>medium</code>.
+                </p>
+              </div>
+            </div>
+            <div class="opt">
+              <div class="opt-name">
+                writer.timeout_s<span class="opt-type">seconds</span>
+              </div>
+              <div class="opt-body">
+                <p>
+                  Present in the defaults, but nothing reads it in this version. Default <code>1500</code>.
+                </p>
+              </div>
+            </div>
+            <div class="opt">
+              <div class="opt-name">
+                writer.max_rounds<span class="opt-type">number</span>
+              </div>
+              <div class="opt-body">
+                <p>
+                  How many times a writer may fix rejected text. Default <code>3</code>.
+                </p>
+              </div>
+            </div>
+            <div class="opt">
+              <div class="opt-name">
+                writer.files_per_batch<span class="opt-type">number</span>
+              </div>
+              <div class="opt-body">
+                <p>
+                  Changed files explained by one writer. Default <code>15</code>.
+                </p>
+              </div>
+            </div>
+            <div class="opt">
+              <div class="opt-name">
+                inject_instruction<span class="opt-type">true | false</span>
+              </div>
+              <div class="opt-body">
+                <p>
+                  Ask agents to record notes. Default <code>true</code>.
+                </p>
+              </div>
+            </div>
+            <div class="opt">
+              <div class="opt-name">
+                retention_days<span class="opt-type">days</span>
+              </div>
+              <div class="opt-body">
+                <p>
+                  How long reports are kept. Default <code>20</code>.
+                </p>
+              </div>
+            </div>
+            <div class="opt">
+              <div class="opt-name">
+                orphan_session_days<span class="opt-type">days</span>
+              </div>
+              <div class="opt-body">
+                <p>
+                  How long data of an idle session without a report is kept. Default <code>10</code>.
+                </p>
+              </div>
+            </div>
+            <div class="opt">
+              <div class="opt-name">
+                snapshot.max_file_mb<span class="opt-type">megabytes</span>
+              </div>
+              <div class="opt-body">
+                <p>
+                  Largest file copied into a snapshot. Default <code>5</code>.
+                </p>
+              </div>
+            </div>
+          </div>
+          <h3 id="environment">
+            Environment variables<a class="anchor" href="#environment" aria-label="Link to Environment variables">#</a>
+          </h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Variable</th>
+                  <th>Default</th>
+                  <th>Purpose</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>AGENT_REPORT_CONFIG</code></td>
+                  <td><code>~/.config/agent-report/config.json</code></td>
+                  <td>Path of the config file.</td>
+                </tr>
+                <tr>
+                  <td><code>AGENT_REPORT_STATE_DIR</code></td>
+                  <td><code>~/.local/state/agent-report</code></td>
+                  <td>Where <a href="#data">data</a> is kept. Without it, <code>XDG_STATE_HOME</code> is respected.</td>
+                </tr>
+                <tr>
+                  <td><code>VLOOP_CLI</code></td>
+                  <td>found on <code>PATH</code> or in the plugin cache</td>
+                  <td>The verify-loop CLI.</td>
+                </tr>
+                <tr>
+                  <td><code>AGENT_COST_CLI</code></td>
+                  <td>found on <code>PATH</code> or in the plugin cache</td>
+                  <td>The agent-cost CLI.</td>
+                </tr>
+                <tr>
+                  <td><code>CLAUDE_CONFIG_DIR</code></td>
+                  <td><code>~/.claude</code></td>
+                  <td>Claude Code folder with settings, installed plugins and transcripts.</td>
+                </tr>
+                <tr>
+                  <td><code>VERIFY_STATE_DIR</code></td>
+                  <td><code>~/.local/state/agent-verify-loop</code></td>
+                  <td>Where verify-loop keeps its runs.</td>
+                </tr>
+                <tr>
+                  <td><code>HERDR_AGENTS_STATE_DIR</code></td>
+                  <td><code>~/.local/state/herdr-agents</code></td>
+                  <td>Launch and done records of Herdr agents.</td>
+                </tr>
+                <tr>
+                  <td><code>HERDR_AGENT_ROOT</code></td>
+                  <td><code>herdr-agents</code> in the temp folder</td>
+                  <td>Working folders of Herdr agents.</td>
+                </tr>
+                <tr>
+                  <td><code>CLAUDE_CODE_SESSION_ID</code></td>
+                  <td>set by Claude Code</td>
+                  <td>The current session.</td>
+                </tr>
+                <tr>
+                  <td><code>HERDR_ROOT_SESSION_ID</code></td>
+                  <td>set by herdr-agents</td>
+                  <td>The root session, inside a sub-agent's tab.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- ─────────────────────────────────────────────────────────── -->
+        <section id="data">
+          <h2>
+            Data on disk<a class="anchor" href="#data" aria-label="Link to Data on disk">#</a>
+          </h2>
+          <p>
+            Everything is under <code>~/.local/state/agent-report/</code>:
+          </p>
+          <div class="snippet">
+            <div class="snippet-head"><span class="snippet-lang">text</span></div>
+            <pre><code data-lang="text">sessions/&lt;root&gt;/session.json      sessions of the tree
+sessions/&lt;root&gt;/events.jsonl      questions and plans
+sessions/&lt;root&gt;/notes.jsonl       recorded notes
+sessions/&lt;root&gt;/snap/             copies of plans, verify-loop runs, Herdr results
+reports/&lt;root&gt;/&lt;timestamp&gt;/       report.html, report.md, facts.json, evidence.json,
+                                  narrative.json, diff/
+hook.log                          errors of the hooks</code></pre>
+          </div>
+          <p>
+            Task files and other intermediates of the writers are deleted after a complete render; after
+            an incomplete one they stay, so you can look at them.
+          </p>
+          <p>
+            A report is deleted 20 days after it was made. The data of a session stays as long as it has a
+            report; without one it is deleted after 10 days with no activity. Cleanup runs at most once a
+            day, when a session starts, or by hand with <a href="#cmd-gc">gc</a>. Copy a report elsewhere
+            if you want to keep it.
+          </p>
+        </section>
+
+        <!-- ─────────────────────────────────────────────────────────── -->
+        <section id="privacy">
+          <h2>
+            Privacy<a class="anchor" href="#privacy" aria-label="Link to Privacy">#</a>
+          </h2>
+          <p>
+            A report contains your prompts, plans and answers, the code diff, excerpts of sub-agent prompts
+            and results, and QA screenshots. agent-report uploads nothing, and the page loads nothing from
+            the network. The writers are ordinary Claude Code agents, so what they read goes to the model
+            as in any session.
+          </p>
+          <div class="note danger">
+            <span class="note-label">Look before you share</span>
+            <p>
+              The diff covers what the session edited, and that includes files outside git and git-ignored
+              files such as a local <code>.env</code>, rebuilt from the edits in the transcript. Check the
+              report before you send it to anyone.
+            </p>
+          </div>
+        </section>
+
+        <!-- ─────────────────────────────────────────────────────────── -->
+        <section id="limitations">
+          <p class="eyebrow">Good to know</p>
+          <h2>
+            Limitations<a class="anchor" href="#limitations" aria-label="Link to Limitations">#</a>
+          </h2>
+          <ul>
+            <li>
+              <strong>The explanation is written by a model.</strong> References are checked, the truth of
+                      a sentence is not.
+            </li>
+            <li>
+              <strong>Commits can hide changes.</strong> Without verify-loop the diff compares
+                      <code>HEAD</code> with the working tree, so work committed during the session can be missing.
+                      When nothing is left uncommitted, the edits are rebuilt from the transcript. Older uncommitted
+                      changes in a file the session touched show up too.
+            </li>
+            <li>
+              <strong>Shell edits can be missed.</strong> Redirects are noticed. A file changed only by
+                      another command, such as <code>sed -i</code> or a code generator, may be absent unless
+                      verify-loop recorded it.
+            </li>
+            <li>
+              <strong>Large changes are cut.</strong> The page embeds up to 20,000 diff lines; other files
+                      keep their hunk headers, and the full diff stays in <code>diff/</code>. Screenshots over
+                      300 KB, or beyond 3 MB in total, are left out.
+            </li>
+            <li>
+              <strong>Cost is partial.</strong> It is taken before the writers start, so the report does
+                      not include its own price. Without agent-cost it is an approximation from the transcript with
+                      no split by agent.
+            </li>
+            <li>
+              <strong>Data expires.</strong> A session that has no report and stays idle for 10 days loses
+                      its notes and snapshots.
+            </li>
+            <li>
+              <strong>macOS and Linux only.</strong> File locking uses a Unix-only Python module.
+            </li>
+          </ul>
+        </section>
+
+        <!-- ─────────────────────────────────────────────────────────── -->
+        <section id="related">
+          <h2>
+            Works with<a class="anchor" href="#related" aria-label="Link to Works with">#</a>
+          </h2>
+          <p>
+            All of these are optional. Without them the report is still built and says what is missing.
+          </p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Tool</th>
+                  <th>What the integration does</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><a href="https://dmytromykhailiuk.github.io/agent-verify-loop/">agent-verify-loop</a></td>
+                  <td>Source of the verification section: criteria, attempts, findings, QA checks, screenshots and
+                    retro. Its state decides <a href="#readiness">readiness</a>.</td>
+                </tr>
+                <tr>
+                  <td><a href="https://dmytromykhailiuk.github.io/agent-cost/">agent-cost</a></td>
+                  <td>Cost and time per agent and model, read with its <code>export</code> command.</td>
+                </tr>
+                <tr>
+                  <td><a href="https://dmytromykhailiuk.github.io/herdr-agents/">herdr-agents</a></td>
+                  <td>The report is built in separate tabs. The agent tree shows Herdr agents with their roles,
+                    results, done status and the files they handed over.</td>
+                </tr>
+                <tr>
+                  <td><a href="https://dmytromykhailiuk.github.io/agent-worktree/">agent-worktree</a></td>
+                  <td>A repository that is a linked git worktree, such as a task worktree, is labelled
+                    <code>&lt;repo&gt; (worktree &lt;dir&gt;)</code>.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <footer>
+          <p>
+            MIT ·
+            <a href="https://github.com/dmytromykhailiuk/agent-report"
+              >github.com/dmytromykhailiuk/agent-report</a
+            >
+            · <code>/plugin install agent-report@agent-report</code>
+          </p>
+        </footer>
+      </main>
+    </div>
+
+    <script>
+      (function () {
+        "use strict";
+
+        // Everything here is progressive enhancement: the page is fully readable
+        // without it. Each part is isolated so one failure cannot take the rest down.
+        function attempt(fn) {
+          try {
+            fn();
+          } catch (err) {
+            if (window.console) console.warn("[docs]", err);
+          }
+        }
+
+        /* ── theme toggle ─────────────────────────────────────────────── */
+        attempt(function () {
+          var root = document.documentElement;
+          var toggle = document.getElementById("theme-toggle");
+          if (!toggle) return;
+
+          function prefersDark() {
+            // matchMedia is missing in some embedded/older engines — treating that
+            // as "light" is harmless, throwing here would kill the whole script.
+            return (
+              typeof window.matchMedia === "function" &&
+              window.matchMedia("(prefers-color-scheme: dark)").matches
+            );
+          }
+          function currentTheme() {
+            return (
+              root.getAttribute("data-theme") ||
+              (prefersDark() ? "dark" : "light")
+            );
+          }
+          function label() {
+            toggle.setAttribute(
+              "aria-label",
+              currentTheme() === "dark"
+                ? "Switch to light theme"
+                : "Switch to dark theme"
+            );
+          }
+          toggle.addEventListener("click", function () {
+            root.setAttribute(
+              "data-theme",
+              currentTheme() === "dark" ? "light" : "dark"
+            );
+            label();
+          });
+          label();
+        });
+
+        /* ── mobile navigation drawer ─────────────────────────────────── */
+        attempt(function () {
+          var body = document.body;
+          var toggle = document.getElementById("nav-toggle");
+          var scrim = document.getElementById("nav-scrim");
+          var rail = document.getElementById("site-rail");
+          if (!toggle || !rail) return;
+
+          function setOpen(open) {
+            body.classList.toggle("nav-open", open);
+            toggle.setAttribute("aria-expanded", open ? "true" : "false");
+            toggle.setAttribute(
+              "aria-label",
+              open ? "Close navigation" : "Open navigation"
+            );
+          }
+          toggle.addEventListener("click", function () {
+            setOpen(!body.classList.contains("nav-open"));
+          });
+          if (scrim) {
+            scrim.addEventListener("click", function () {
+              setOpen(false);
+            });
+          }
+          // picking a destination closes the drawer
+          Array.prototype.forEach.call(
+            rail.querySelectorAll("nav.toc a"),
+            function (link) {
+              link.addEventListener("click", function () {
+                setOpen(false);
+              });
+            }
+          );
+          document.addEventListener("keydown", function (e) {
+            if (e.key === "Escape") setOpen(false);
+          });
+        });
+
+        /* ── syntax highlighting ──────────────────────────────────────── */
+        function words(list) {
+          return new Set(list.split(" "));
+        }
+
+        var LITERALS = words("true false null undefined NaN Infinity nil");
+        var PRIMITIVES = words(
+          "string number boolean bigint symbol object any unknown never void"
+        );
+        var GLOBAL_CLASSES = words("JSON URL");
+        var KEYWORDS = words(
+          "const let var function return import export extends implements new " +
+            "class interface if else for in while do switch case break continue " +
+            "try catch finally throw await async yield delete typeof instanceof " +
+            "default this super void constructor debugger with"
+        );
+        var CONTEXTUAL = words(
+          "type from of as is get set enum keyof readonly declare satisfies " +
+            "infer static private public protected abstract namespace module " +
+            "asserts override accessor unique global"
+        );
+        var NATIVE_KEYWORDS = {
+          kotlin: words(
+            "package import class interface object fun val var private public " +
+              "protected internal override open abstract final sealed data enum " +
+              "companion inline suspend lateinit const vararg operator init " +
+              "constructor by if else when for while do return break continue " +
+              "try catch finally throw in is as this super typealias where"
+          ),
+          swift: words(
+            "import class struct enum protocol extension func let var private " +
+              "fileprivate public internal open final static override mutating " +
+              "lazy weak unowned init deinit subscript associatedtype typealias " +
+              "if else guard switch case default for while repeat do return " +
+              "break continue fallthrough defer try catch throw throws rethrows " +
+              "async await in is as self super where some any inout"
+          ),
+        };
+        var SHELL_KEYWORDS = words("if then else elif fi for while until do done");
+        var TYPE_LEADERS = words(
+          "new class interface type enum extends implements as is keyof " +
+            "satisfies infer instanceof struct protocol extension"
+        );
+        var MODIFIERS = words(
+          "readonly static private public protected abstract declare override " +
+            "accessor"
+        );
+        var OPERAND_KEYWORDS = words("this super self");
+
+        var SPACE = /\s+/y;
+        var COMMENT = /\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$)/y;
+        var STRING = /"(?:\\[\s\S]|[^"\\\n])*"|'(?:\\[\s\S]|[^'\\\n])*'/y;
+        var NUMBER =
+          /0[xXbBoO][\da-fA-F_]+n?|\d[\d_]*(?:\.\d[\d_]*)?(?:[eE][+-]?\d+)?[nfL]?(?![\w$])/y;
+        var WORD = /#?[A-Za-z_$][\w$]*/y;
+        var REGEX =
+          /\/(?![*\/])(?:\\[^\n]|\[(?:\\[^\n]|[^\]\\\n])*\]|[^\/\\[\n])+\/[a-z]*/y;
+        var PUNCT = /=>|\?\.(?!\d)|\.\.\.|[-+*\/%=<>!&|^~?:;,.(){}\[\]@\\]/y;
+        var GENERIC_ARROW =
+          /<(?:const\s+)?(?:[A-Za-z_$][\w$]*\s*(?:,|extends\b)|[A-Z]>\s*\()/y;
+        var TAG_START = /<(?=[A-Za-z_$>])/y;
+        var TAG_NAME = /[A-Za-z_$][\w$.:-]*/y;
+        var ATTRIBUTE = /[A-Za-z_$][\w$:-]*/y;
+        var ATTRIBUTE_VALUE = /"[^"]*"|'[^']*'/y;
+
+        function tokenize(code, options) {
+          var tokens = [];
+          var pos = 0;
+          var last = null;
+
+          function match(pattern) {
+            pattern.lastIndex = pos;
+            var found = pattern.exec(code);
+            return found ? found[0] : "";
+          }
+          function push(kind, text) {
+            var token = { kind: kind, text: text, at: pos };
+            tokens.push(token);
+            pos += text.length;
+            if (kind !== "space" && kind !== "com") last = token;
+          }
+          function take(kind, pattern) {
+            var text = match(pattern);
+            if (text) push(kind, text);
+            return text;
+          }
+          function expectsOperand() {
+            if (!last) return true;
+            if (last.kind === "id") {
+              return (
+                KEYWORDS.has(last.text) &&
+                !OPERAND_KEYWORDS.has(last.text) &&
+                code.charAt(last.at - 1) !== "."
+              );
+            }
+            if (last.kind === "punct") return !/^[)\]}]$/.test(last.text);
+            return last.kind === "tag-end";
+          }
+          function startsLine() {
+            return /(?:^|\n)[ \t]*$/.test(code.slice(0, pos));
+          }
+          function startsElement() {
+            return (
+              options.jsx &&
+              match(TAG_START) &&
+              !match(GENERIC_ARROW) &&
+              (expectsOperand() || (last.text === "}" && startsLine()))
+            );
+          }
+
+          function readTemplate() {
+            var start = pos;
+            var end = pos + 1;
+            function flush() {
+              pos = start;
+              if (end > start) push("str", code.slice(start, end));
+            }
+            while (end < code.length) {
+              var char = code.charAt(end);
+              if (char === "\\") {
+                end = Math.min(end + 2, code.length);
+              } else if (char === "`") {
+                end += 1;
+                break;
+              } else if (char === "$" && code.charAt(end + 1) === "{") {
+                flush();
+                push("punct", "${");
+                readCode("}");
+                if (pos < code.length) push("punct", "}");
+                start = end = pos;
+              } else {
+                end += 1;
+              }
+            }
+            flush();
+          }
+
+          function readBraces() {
+            push("punct", "{");
+            readCode("}");
+            if (pos < code.length) push("punct", "}");
+          }
+
+          function readTypeArguments() {
+            var depth = 0;
+            do {
+              var char = code.charAt(pos);
+              if (char === "<") depth += 1;
+              if (char === ">") depth -= 1;
+              if (!readToken()) return;
+            } while (depth > 0 && pos < code.length);
+          }
+
+          function readName() {
+            var name = match(TAG_NAME);
+            if (name) push(/^[A-Z]|\./.test(name) ? "type" : "tag", name);
+          }
+
+          function readElement() {
+            push("tag-punct", "<");
+            readName();
+            if (code.charAt(pos) === "<") readTypeArguments();
+            while (pos < code.length) {
+              if (take("space", SPACE) || take("com", COMMENT)) continue;
+              if (code.startsWith("/>", pos)) {
+                push("tag-end", "/>");
+                return;
+              }
+              var char = code.charAt(pos);
+              if (char === ">") {
+                push("tag-punct", ">");
+                readChildren();
+                return;
+              }
+              if (char === "{") readBraces();
+              else if (char === "=") push("tag-punct", "=");
+              else if (char === "<" && startsElement()) readElement();
+              else if (
+                !take("str", ATTRIBUTE_VALUE) &&
+                !take("key", ATTRIBUTE)
+              ) {
+                push("plain", char);
+              }
+            }
+          }
+
+          function readChildren() {
+            while (pos < code.length) {
+              if (code.startsWith("</", pos)) {
+                push("tag-punct", "</");
+                readName();
+                take("space", SPACE);
+                if (code.charAt(pos) === ">") push("tag-end", ">");
+                return;
+              }
+              if (match(TAG_START)) readElement();
+              else if (code.charAt(pos) === "{") readBraces();
+              else push("plain", match(/<?[^<{]*/y));
+            }
+          }
+
+          function readToken() {
+            if (take("space", SPACE) || take("com", COMMENT)) return true;
+            if (options.script) {
+              if (code.charAt(pos) === "`") {
+                readTemplate();
+                return true;
+              }
+              if (startsElement()) {
+                readElement();
+                return true;
+              }
+              if (expectsOperand() && take("str", REGEX)) return true;
+            }
+            if (
+              take("str", STRING) ||
+              take("num", NUMBER) ||
+              take("id", WORD) ||
+              take("punct", PUNCT)
+            ) {
+              return true;
+            }
+            if (pos >= code.length) return false;
+            push("plain", code.charAt(pos));
+            return true;
+          }
+
+          function readCode(closing) {
+            var depth = 0;
+            while (pos < code.length) {
+              var char = code.charAt(pos);
+              if (closing && char === closing && depth === 0) return;
+              if (char === "{") depth += 1;
+              if (char === "}") depth -= 1;
+              readToken();
+            }
+          }
+
+          readCode("");
+          return tokens;
+        }
+
+        var PAIRS = { "(": ")", "[": "]", "{": "}", "${": "}" };
+
+        function classify(tokens, code, native) {
+          var list = tokens.filter(function (token) {
+            return token.kind !== "space" && token.kind !== "com";
+          });
+          var open = [];
+          var brackets = [];
+          list.forEach(function (token, i) {
+            token.scope = open.length ? list[open[open.length - 1]].text : "";
+            if (token.kind !== "punct") return;
+            if (PAIRS[token.text]) {
+              open.push(i);
+            } else if (
+              open.length &&
+              PAIRS[list[open[open.length - 1]].text] === token.text
+            ) {
+              brackets[open.pop()] = i;
+            }
+          });
+
+          function textAt(i) {
+            var token = list[i];
+            return token && token.kind !== "str" ? token.text : "";
+          }
+          function touches(i) {
+            return (
+              !!list[i + 1] &&
+              list[i].at + list[i].text.length === list[i + 1].at
+            );
+          }
+          function skipAngles(i) {
+            var depth = 0;
+            for (; i < list.length; i++) {
+              var text = textAt(i);
+              if (text === "<") depth += 1;
+              else if (text === ">") depth -= 1;
+              else if (PAIRS[text]) {
+                if (!brackets[i]) return -1;
+                i = brackets[i];
+              } else if (/^[;)\]}]$/.test(text)) return -1;
+              if (depth === 0) return i + 1;
+            }
+            return -1;
+          }
+          function isCall(i) {
+            var next = i + 1;
+            if (textAt(next) === "?." || (textAt(next) === "!" && touches(i))) {
+              next += 1;
+            } else if (textAt(next) === "?" && touches(i) && touches(next)) {
+              next += 1;
+            }
+            if (textAt(next) === "<" && touches(next - 1)) {
+              next = skipAngles(next);
+            }
+            return textAt(next) === "(";
+          }
+          function isFunctionValue(i) {
+            if (textAt(i) !== "=") return false;
+            i += 1;
+            if (textAt(i) === "async") i += 1;
+            if (textAt(i) === "function") return true;
+            if (textAt(i) === "<") i = skipAngles(i);
+            if (textAt(i) === "(") {
+              var after = textAt((brackets[i] || list.length) + 1);
+              return after === "=>" || after === ":";
+            }
+            return !!list[i] && list[i].kind === "id" && textAt(i + 1) === "=>";
+          }
+          function opensMember(i) {
+            var before = list[i - 1];
+            if (!before) return true;
+            if (before.kind === "id" && MODIFIERS.has(before.text)) return true;
+            if (/^[{,;]$/.test(textAt(i - 1))) return true;
+            return (
+              (before.kind !== "punct" || /^[)\]}>]$/.test(before.text)) &&
+              /\n\s*$/.test(code.slice(0, list[i].at))
+            );
+          }
+          function isKey(i) {
+            var next = textAt(i + 1);
+            if (next === "?" && touches(i)) next = textAt(i + 2);
+            return next === ":" && !/^[(\[]$/.test(list[i].scope);
+          }
+          function isMethodSignature(i) {
+            return (
+              textAt(i + 1) === "(" &&
+              list[i].scope === "{" &&
+              textAt((brackets[i + 1] || list.length) + 1) === ":"
+            );
+          }
+          function isContextualKeyword(i) {
+            var word = list[i].text;
+            var before = list[i - 1];
+            var after = list[i + 1];
+            if (!after) return false;
+            if (word === "from") return after.kind === "str";
+            var next = textAt(i + 1);
+            var afterOperand =
+              !!before &&
+              (before.kind !== "punct" || /^[)\]}*>]$/.test(before.text));
+            if (/^(?:as|is|of|satisfies)$/.test(word)) {
+              return (
+                afterOperand &&
+                (after.kind !== "punct" || /^(?:[({\[<]|\.\.\.)$/.test(next))
+              );
+            }
+            if (
+              word !== "enum" &&
+              /^(?:const|let|var|function)$/.test(textAt(i - 1))
+            ) {
+              return false;
+            }
+            if (word === "type" && /^(?:import|export)$/.test(textAt(i - 1))) {
+              return after.kind === "id" || /^[{*]$/.test(next);
+            }
+            if (word === "keyof") {
+              return after.kind === "id" || /^[({]$/.test(next);
+            }
+            if (word === "readonly" && next === "[") return true;
+            if (after.kind !== "id") return false;
+            return !/\n/.test(code.slice(list[i].at, after.at));
+          }
+          function isVoidOperator(i) {
+            var after = list[i + 1];
+            return (
+              !!after &&
+              after.kind === "id" &&
+              !/^[:|]$/.test(textAt(i - 1)) &&
+              !/\n/.test(code.slice(list[i].at, after.at))
+            );
+          }
+          function isType(i) {
+            var word = list[i].text;
+            var before = textAt(i - 1);
+            if (TYPE_LEADERS.has(before) && textAt(i - 2) !== "*") return true;
+            if (!/^[A-Z]/.test(word)) return false;
+            return (
+              word.length === 1 ||
+              /[a-z]/.test(word) ||
+              GLOBAL_CLASSES.has(word)
+            );
+          }
+
+          function kindOf(i) {
+            var word = list[i].text;
+            var before = textAt(i - 1);
+            var next = textAt(i + 1);
+            var keywords = native || KEYWORDS;
+
+            if (before === "." || before === "?.") {
+              return isCall(i) ? "fn" : "key";
+            }
+            if (before === "@") return "fn";
+            if (
+              isKey(i) &&
+              opensMember(i) &&
+              (word !== "default" || /^[{,]$/.test(before))
+            ) {
+              return "key";
+            }
+            if (LITERALS.has(word)) return "num";
+            if (!native) {
+              if (word === "void") return isVoidOperator(i) ? "kw" : "type";
+              if (CONTEXTUAL.has(word) && isContextualKeyword(i)) return "kw";
+              if (PRIMITIVES.has(word) && !isCall(i)) {
+                var shorthand =
+                  list[i].scope === "{" &&
+                  /^[{,]$/.test(before) &&
+                  /^[,}=]$/.test(next);
+                var declared = /^(?:const|let|var)$/.test(before);
+                return shorthand || declared || next === "=" || next === ":"
+                  ? "plain"
+                  : "type";
+              }
+            }
+            if (
+              !native &&
+              word !== "default" &&
+              list[i].scope === "{" &&
+              /^[{,]$/.test(before) &&
+              /^[,}]$/.test(next)
+            ) {
+              return isType(i) ? "type" : "plain";
+            }
+            if (keywords.has(word)) {
+              return !native &&
+                word !== "constructor" &&
+                before !== "case" &&
+                opensMember(i) &&
+                isMethodSignature(i)
+                ? "fn"
+                : "kw";
+            }
+            if (isCall(i)) {
+              return isType(i) && (native || TYPE_LEADERS.has(before))
+                ? "type"
+                : "fn";
+            }
+            if (isType(i)) {
+              return isFunctionValue(i + 1) ? "fn" : "type";
+            }
+            return isFunctionValue(i + 1) ? "fn" : "plain";
+          }
+
+          list.forEach(function (token, i) {
+            if (token.kind === "id") token.result = kindOf(i);
+          });
+        }
+
+        function highlightCode(code, lang) {
+          var native = NATIVE_KEYWORDS[lang];
+          var tokens = tokenize(code, {
+            script: !native,
+            jsx: !native && (lang !== "ts" || /<\/|\/>/.test(code)),
+          });
+          classify(tokens, code, native);
+          return tokens.map(function (token) {
+            return [token.result || token.kind, token.text];
+          });
+        }
+
+        function highlightJson(code) {
+          var pattern =
+            /(\/\/[^\n]*|\/\*[\s\S]*?\*\/)|("(?:\\.|[^"\\\n])*")(?=(\s*:)?)|(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|\b(?:true|false|null)\b)|([{}\[\],:])|[\s\S]/g;
+          var parts = [];
+          var m;
+          while ((m = pattern.exec(code)) !== null) {
+            var kind = "plain";
+            if (m[1]) kind = "com";
+            else if (m[2]) kind = m[3] ? "key" : "str";
+            else if (m[4]) kind = "num";
+            else if (m[5]) kind = "punct";
+            parts.push([kind, m[0]]);
+          }
+          return parts;
+        }
+
+        function highlightShell(code) {
+          if (/\{\s*[\w-]+:\s[^{}]*;/.test(code)) return [["plain", code]];
+
+          var pattern =
+            /(\\\n)|(\n)|([^\S\n]+)|(#(?=[\s!]|$)[^\n]*)|("(?:\\[\s\S]|[^"\\])*"|'[^']*')|(&&|\|\||\$\(|[|;()&<>])|((?:\\[^\n]|\$(?!\()|[^\s"'|;()&<>\\$])+)|[\s\S]/g;
+          var parts = [];
+          var expectsCommand = true;
+          var startsWord = true;
+          var m;
+          while ((m = pattern.exec(code)) !== null) {
+            var text = m[0];
+            var kind = "plain";
+            if (m[2]) expectsCommand = true;
+            else if (m[4] && startsWord) kind = "com";
+            else if (m[5]) {
+              kind = "str";
+              expectsCommand = false;
+            } else if (m[6]) {
+              kind = "punct";
+              expectsCommand =
+                /[|;&]|\$\(/.test(text) || (text === "(" && startsWord);
+            } else if (m[7] && startsWord) {
+              if (/^--?[A-Za-z]/.test(text)) {
+                var flag = text.split("=")[0];
+                parts.push(["key", flag]);
+                text = text.slice(flag.length);
+                expectsCommand = false;
+              } else if (expectsCommand && text === "$") {
+                kind = "punct";
+              } else if (expectsCommand && SHELL_KEYWORDS.has(text)) {
+                kind = "kw";
+              } else if (expectsCommand && !/^\w+=/.test(text)) {
+                kind = "fn";
+                expectsCommand = false;
+              }
+            }
+            startsWord = !!(m[1] || m[2] || m[3] || m[6]);
+            parts.push([kind, text]);
+          }
+          return parts;
+        }
+
+        var HIGHLIGHTERS = {
+          ts: highlightCode,
+          tsx: highlightCode,
+          js: highlightCode,
+          kotlin: highlightCode,
+          swift: highlightCode,
+          json: highlightJson,
+          sh: highlightShell,
+        };
+        var TOKEN_CLASSES = {
+          kw: "tok-kw",
+          str: "tok-str",
+          num: "tok-num",
+          com: "tok-com",
+          fn: "tok-fn",
+          type: "tok-type",
+          key: "tok-key",
+          tag: "tok-tag",
+          punct: "tok-punct",
+          "tag-punct": "tok-punct",
+          "tag-end": "tok-punct",
+        };
+
+        function esc(s) {
+          return s
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;");
+        }
+
+        function render(parts) {
+          return parts
+            .map(function (part) {
+              var name = TOKEN_CLASSES[part[0]];
+              return name && part[1]
+                ? '<span class="' + name + '">' + esc(part[1]) + "</span>"
+                : esc(part[1]);
+            })
+            .join("");
+        }
+
+        Array.prototype.forEach.call(
+          document.querySelectorAll("code[data-lang]"),
+          function (block) {
+            attempt(function () {
+              var lang = block.getAttribute("data-lang");
+              if (!Object.prototype.hasOwnProperty.call(HIGHLIGHTERS, lang))
+                return;
+              var code = block.textContent;
+              block.innerHTML = render(HIGHLIGHTERS[lang](code, lang));
+            });
+          }
+        );
+
+        /* ── table-of-contents scroll spy ─────────────────────────────── */
+        attempt(function () {
+          if (!("IntersectionObserver" in window)) return;
+
+          var byId = {};
+          var targets = [];
+          Array.prototype.forEach.call(
+            document.querySelectorAll("nav.toc a"),
+            function (link) {
+              var id = link.getAttribute("href").slice(1);
+              var el = document.getElementById(id);
+              if (!el) return;
+              byId[id] = link;
+              targets.push(el);
+            }
+          );
+          if (!targets.length) return;
+
+          var active = null;
+          function setActive(id) {
+            if (id === active) return;
+            if (active && byId[active])
+              byId[active].classList.remove("is-active");
+            active = id;
+            if (byId[id]) byId[id].classList.add("is-active");
+          }
+
+          var visible = {};
+          var observer = new IntersectionObserver(
+            function (entries) {
+              entries.forEach(function (entry) {
+                visible[entry.target.id] = entry.isIntersecting;
+              });
+              // Highlight the first section, in document order, that is on screen.
+              for (var i = 0; i < targets.length; i++) {
+                if (visible[targets[i].id]) {
+                  setActive(targets[i].id);
+                  return;
+                }
+              }
+            },
+            { rootMargin: "0px 0px -70% 0px", threshold: 0 }
+          );
+          targets.forEach(function (el) {
+            observer.observe(el);
+          });
+        });
+      })();
+    </script>
+  </body>
+</html>

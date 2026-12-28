@@ -6,6 +6,9 @@ file as a PR review with per-hunk comments, verification, risks, time and cost. 
 
 Requirements: `python3` ≥ 3.10 on `PATH`. No dependencies.
 
+> **Full documentation:** open [Docs](https://dmytromykhailiuk.github.io/agent-report/) in a browser — what it is for, how it
+> works and every command, with examples.
+
 ## Install
 
 ```
